@@ -3551,13 +3551,13 @@ func run_map_road_tests() -> void:
 	var farm: Farm = Farm.new()
 	FarmState.farm_reset.connect(farm._rebuild_player_paths)
 	farm._setup_player_paths()
-	assert_true(Farm.MAP_ROADS.size() == 27, "MAP_ROADS has 27 cells")
+	assert_true(Farm.MAP_ROADS.size() == 28, "MAP_ROADS has 28 cells")
 	var leaked := false
 	for road in Farm.MAP_ROADS:
 		if FarmState.has_player_path(road):
 			leaked = true
 	assert_true(not leaked, "map roads are not stored as player paths")
-	assert_true(farm._path_sprites.size() == 27, "startup draws one sprite per map road")
+	assert_true(farm._path_sprites.size() == 28, "startup draws one sprite per map road")
 	var cell_13_4 := Vector2i(13, 4)
 	var cell_13_5 := Vector2i(13, 5)
 	assert_true(farm.is_path_cell(cell_13_4) and farm.is_path_cell(cell_13_5), "MAP_ROADS cells count as paths")
@@ -3582,12 +3582,12 @@ func run_map_road_tests() -> void:
 	var cell_24_5 := Vector2i(24, 5)
 	var region_23 := _map_road_sprite_region(farm, cell_23_5)
 	assert_true(
-		region_23 == Farm.path_region_for_mask(8, cell_23_5, 0),
-		"(23,5) starts as a west end"
+		region_23 == Farm.path_region_for_mask(9, cell_23_5, 0),
+		"(23,5) starts as a WN bend beside the north road"
 	)
 	assert_true(farm.try_place_path(cell_24_5), "player path places on (24,5)")
-	var joined: Rect2 = Farm.path_region_for_mask(10, cell_23_5, 0)
-	assert_true(farm._pick_path_tile(cell_23_5) == joined, "(23,5) counts (24,5) as an east neighbor")
+	var joined: Rect2 = Farm.path_region_for_mask(11, cell_23_5, 0)
+	assert_true(farm._pick_path_tile(cell_23_5) == joined, "(23,5) counts (24,5) as an east neighbor and (23,4) as north")
 	assert_true(_map_road_sprite_region(farm, cell_23_5) == joined, "(23,5) map road tile refreshes onto the player path")
 	var saved: Dictionary = FarmState.get_save_state()
 	var saved_paths = saved.get("player_paths", [])
@@ -3608,14 +3608,14 @@ func run_map_road_tests() -> void:
 		"map road (23,5) remains after the player path is removed"
 	)
 	assert_true(
-		_map_road_sprite_region(farm, cell_23_5) == Farm.path_region_for_mask(8, cell_23_5, 0),
+		_map_road_sprite_region(farm, cell_23_5) == Farm.path_region_for_mask(9, cell_23_5, 0),
 		"(23,5) map road tile refreshes back after the player path is removed"
 	)
 	assert_true(not FarmState.has_player_path(cell_23_5), "map road cell stays out of FarmState")
 	assert_true(FarmState.add_player_path(cell_24_5), "stage a player path before farm_reset")
 	FarmState.reset()
 	assert_true(
-		farm._path_sprites.size() == 27 and farm._path_sprites.has(cell_23_5) and not farm._path_sprites.has(cell_24_5),
+		farm._path_sprites.size() == 28 and farm._path_sprites.has(cell_23_5) and not farm._path_sprites.has(cell_24_5),
 		"farm_reset redraws map roads and drops player paths"
 	)
 	var hoed := 0
@@ -3716,6 +3716,67 @@ func run_cliff_north_wall_tests() -> void:
 		"Walking north from (841, 358) stops at y 120..140 (stop %.1f)" % stop_y
 	)
 	assert_true(stop_y >= 110.0, "Walking north from (841, 358) stops at y>=110 (stop %.1f)" % stop_y)
+	assert_true(
+		cliffs.get_cell_atlas_coords(Vector2i(23, 2)) == Vector2i(3, 4),
+		"Cliff (23,2) atlas is ramp_s_top_l"
+	)
+	assert_true(
+		cliffs.get_cell_atlas_coords(Vector2i(24, 2)) == Vector2i(4, 4),
+		"Cliff (24,2) atlas is ramp_s_top_r"
+	)
+	assert_true(
+		cliffs.get_cell_atlas_coords(Vector2i(23, 3)) == Vector2i(5, 4),
+		"Cliff (23,3) atlas is ramp_s_bot_l"
+	)
+	assert_true(
+		cliffs.get_cell_atlas_coords(Vector2i(24, 3)) == Vector2i(6, 4),
+		"Cliff (24,3) atlas is ramp_s_bot_r"
+	)
+	var side_22: Vector2i = cliffs.get_cell_atlas_coords(Vector2i(22, 2))
+	var side_25: Vector2i = cliffs.get_cell_atlas_coords(Vector2i(25, 2))
+	assert_true(
+		side_22 != Vector2i(3, 4) and side_22 != Vector2i(4, 4) and side_22 != Vector2i(5, 4) and side_22 != Vector2i(6, 4) and side_25 != Vector2i(3, 4) and side_25 != Vector2i(4, 4) and side_25 != Vector2i(5, 4) and side_25 != Vector2i(6, 4),
+		"(22,2) and (25,2) are not ramp tiles (got %s %s)" % [side_22, side_25]
+	)
+	# Foot is 24px wide, so the origin stops ~14px inside the 88px gap (cheeks at x1492 and x1580).
+	player.global_position = Vector2(1536, 288)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var ramp_north := player.move_and_collide(Vector2(0, -400))
+	var north_pos := player.global_position
+	var north_hit := "none" if ramp_north == null or ramp_north.get_collider() == null else str(ramp_north.get_collider().name)
+	assert_true(
+		north_pos.y <= 110.0,
+		"Walking north on ramp x=1536 from y=288 reaches terrace y<=110 (stop %.1f, %.1f hit %s)" % [north_pos.x, north_pos.y, north_hit]
+	)
+	player.global_position = Vector2(1536, 96)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var ramp_south := player.move_and_collide(Vector2(0, 400))
+	var south_pos := player.global_position
+	var south_hit := "none" if ramp_south == null or ramp_south.get_collider() == null else str(ramp_south.get_collider().name)
+	assert_true(
+		south_pos.y >= 280.0,
+		"Walking south from terrace (1536, 96) reaches y>=280 (stop %.1f, %.1f hit %s)" % [south_pos.x, south_pos.y, south_hit]
+	)
+	player.global_position = Vector2(1536, 192)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var ramp_west := player.move_and_collide(Vector2(-400, 0))
+	var west_pos := player.global_position
+	assert_true(
+		ramp_west != null and ramp_west.get_collider() == cliffs and west_pos.x >= 1496.0 and west_pos.x <= 1516.0,
+		"Walking west from ramp middle (1536, 192) stops on the left cheek x 1496..1516 (stop %.1f, %.1f)" % [west_pos.x, west_pos.y]
+	)
+	player.global_position = Vector2(1536, 192)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var ramp_east := player.move_and_collide(Vector2(400, 0))
+	var east_pos := player.global_position
+	assert_true(
+		ramp_east != null and ramp_east.get_collider() == cliffs and east_pos.x >= 1556.0 and east_pos.x <= 1576.0,
+		"Walking east from ramp middle (1536, 192) stops on the right cheek x 1556..1576 (stop %.1f, %.1f)" % [east_pos.x, east_pos.y]
+	)
 	map.free()
 	print("  Cliff north wall: All tests completed")
 

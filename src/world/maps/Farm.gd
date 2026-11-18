@@ -755,6 +755,7 @@ const MAP_ROADS: Array[Vector2i] = [
 	Vector2i(14, 5), Vector2i(15, 5), Vector2i(16, 5), Vector2i(17, 5), Vector2i(18, 5),
 	Vector2i(19, 5), Vector2i(20, 5), Vector2i(21, 5), Vector2i(22, 5), Vector2i(23, 5),
 	Vector2i(13, 4),
+	Vector2i(23, 4),
 	Vector2i(20, 6), Vector2i(20, 7), Vector2i(20, 8), Vector2i(20, 9),
 	Vector2i(21, 9), Vector2i(22, 9),
 ]
