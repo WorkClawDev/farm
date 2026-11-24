@@ -3777,6 +3777,52 @@ func run_cliff_north_wall_tests() -> void:
 		ramp_east != null and ramp_east.get_collider() == cliffs and east_pos.x >= 1556.0 and east_pos.x <= 1576.0,
 		"Walking east from ramp middle (1536, 192) stops on the right cheek x 1556..1576 (stop %.1f, %.1f)" % [east_pos.x, east_pos.y]
 	)
+	player.global_position = Vector2(1700, 700)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var east_low := player.move_and_collide(Vector2(400, 0))
+	var east_low_pos := player.global_position
+	assert_true(
+		east_low != null and east_low.get_collider() == cliffs and east_low_pos.x >= 1715.0 and east_low_pos.x <= 1735.0,
+		"Walking east from (1700, 700) stops at x 1715..1735 on Cliffs (stop %.1f, %.1f)" % [east_low_pos.x, east_low_pos.y]
+	)
+	player.global_position = Vector2(150, 700)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var west_low := player.move_and_collide(Vector2(-400, 0))
+	var west_low_pos := player.global_position
+	assert_true(
+		west_low != null and west_low.get_collider() == cliffs and west_low_pos.x >= 55.0 and west_low_pos.x <= 85.0,
+		"Walking west from (150, 700) stops at x 55..85 on Cliffs (stop %.1f, %.1f)" % [west_low_pos.x, west_low_pos.y]
+	)
+	var cliff_td_02 := cliffs.get_cell_tile_data(Vector2i(0, 2))
+	assert_true(
+		cliffs.get_cell_atlas_coords(Vector2i(0, 2)) == Vector2i(4, 1) and cliff_td_02 != null and cliff_td_02.get_collision_polygons_count(0) > 0,
+		"Cliffs cell (0, 2) atlas coords are (4, 1) and collision polygon count > 0"
+	)
+	var cliff_td_03 := cliffs.get_cell_tile_data(Vector2i(0, 3))
+	assert_true(
+		cliffs.get_cell_atlas_coords(Vector2i(0, 3)) == Vector2i(5, 1) and cliff_td_03 != null and cliff_td_03.get_collision_polygons_count(0) > 0,
+		"Cliffs cell (0, 3) atlas coords are (5, 1) and collision polygon count > 0"
+	)
+	player.global_position = Vector2(900, 1150)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var south_low := player.move_and_collide(Vector2(0, 400))
+	var south_low_pos := player.global_position
+	assert_true(
+		south_low != null and south_low.get_collider() == cliffs and south_low_pos.y >= 1205.0 and south_low_pos.y <= 1225.0,
+		"Walking south from (900, 1150) stops at y 1205..1225 on Cliffs (stop %.1f, %.1f)" % [south_low_pos.x, south_low_pos.y]
+	)
+	player.global_position = Vector2(1700, 400)
+	player.force_update_transform()
+	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
+	var east_gap := player.move_and_collide(Vector2(400, 0))
+	var east_gap_pos := player.global_position
+	assert_true(
+		east_gap != null and east_gap.get_collider() == cliffs and east_gap_pos.x >= 1715.0 and east_gap_pos.x <= 1735.0,
+		"Walking east from (1700, 400) stops at x 1715..1735 on Cliffs (stop %.1f, %.1f)" % [east_gap_pos.x, east_gap_pos.y]
+	)
 	map.free()
 	print("  Cliff north wall: All tests completed")
 
