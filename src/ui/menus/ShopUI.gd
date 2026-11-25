@@ -721,11 +721,20 @@ func _input(event: InputEvent) -> void:
 		elif event.is_action_pressed("ui_right"):
 			_focus_quantity()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_focus_next"):
+			_focus_confirm()
+			get_viewport().set_input_as_handled()
 		return
 	if _is_quantity_focus(focus):
 		# Leave the field before Up/Down. The line edit keeps Tab for itself,
 		# and giving it the key puts focus straight back on the text.
-		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_right"):
+		if event.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled()
+			if _confirm != null and not _confirm.disabled:
+				_on_confirm_pressed()
+			else:
+				show_message("钱不够或无法购买", true)
+		elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_right"):
 			get_viewport().set_input_as_handled()
 			_queue_focus(_confirm if _confirm != null and not _confirm.disabled else _close_button)
 		elif event.is_action_pressed("ui_focus_prev") or event.is_action_pressed("ui_left"):
@@ -739,7 +748,11 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if focus == _confirm:
-		if event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
+		# Button clicks on Space. Enter and KP_ENTER are ui_accept too, so buy here and swallow the event.
+		if event.is_action_pressed("ui_accept") and not _confirm.disabled:
+			_on_confirm_pressed()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
 			_focus_close()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("ui_focus_prev") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):

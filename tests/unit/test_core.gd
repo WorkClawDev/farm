@@ -44,6 +44,7 @@ func _ready() -> void:
 	run_debris_ysort_tests()
 	run_house_back_ysort_tests()
 	run_shop_find_guide_tests()
+	run_shop_confirm_enter_tests()
 	run_quest_tracker_feature_tests()
 	run_loopfeedback_tests()
 	run_hoe_station_priority_tests()
@@ -2931,6 +2932,164 @@ func run_shop_find_guide_tests() -> void:
 	assert_true(PlayerHouse.village_home_hint("house_entrance") == "", "从农场回家不把住家说成店")
 	assert_true(PlayerHouse.village_home_hint("farm_start") == "", "其他出生点不提示住家")
 	print("  Shop find guide: All tests completed")
+
+
+func run_shop_confirm_enter_tests() -> void:
+	print("\n[Shop Confirm Enter]")
+	var saved_time: float = TimeManager.current_time
+	var saved_day: int = TimeManager.current_day
+	var saved_season: int = TimeManager.current_season
+	var money_before: int = MoneySystem.get_money()
+	var inv_snapshot: Dictionary = Inventory.save_state()
+	TimeManager.current_time = 10.0
+	TimeManager.current_day = 10
+	TimeManager.current_season = 0
+	if MoneySystem.get_money() < 500:
+		MoneySystem.add_money(1000, MoneySystem.IncomeSource.OTHER, "shop_enter_test_pad")
+	var shop := ShopUI.new()
+	add_child(shop)
+	# open() emits shop_opened, and that handler awaits a frame. Skip it so this test stays synchronous.
+	shop.shop_system.disconnect("shop_opened", shop._on_shop_opened)
+	var shop_open: bool = bool(shop.shop_system.call("is_shop_open", "seed_shop"))
+	if shop_open:
+		shop.open("seed_shop")
+		shop.set_mode(ShopUI.UIMode.BUY)
+	var item_id := ""
+	if not shop._item_buttons.is_empty():
+		item_id = str(shop._item_buttons[0].get_meta("shop_item_id", ""))
+	if item_id != "":
+		shop._select_item(item_id)
+	var price := int(shop.shop_system.call("calculate_buy_price", item_id, 1))
+	var money_at_buy := MoneySystem.get_money()
+	var count_before := 0
+	if item_id != "":
+		count_before = Inventory.get_item_count(item_id)
+	var focused := false
+	if shop._confirm != null and not shop._confirm.disabled:
+		shop._confirm.grab_focus()
+		focused = shop.get_viewport().gui_get_focus_owner() == shop._confirm
+	if focused:
+		var accept := InputEventAction.new()
+		accept.action = "ui_accept"
+		accept.pressed = true
+		shop.get_viewport().push_input(accept)
+	var money_after := MoneySystem.get_money()
+	var count_after := 0
+	if item_id != "":
+		count_after = Inventory.get_item_count(item_id)
+	assert_true(
+		shop_open
+			and focused
+			and item_id != ""
+			and price > 0
+			and money_after == money_at_buy - price
+			and count_after == count_before + 1,
+		"焦点在购买按钮时 ui_accept 只买一次，金币少一笔，背包加一个"
+	)
+	var row_focused: bool = false
+	if not shop._item_buttons.is_empty():
+		shop._item_buttons[0].grab_focus()
+		row_focused = shop.get_viewport().gui_get_focus_owner() == shop._item_buttons[0]
+	var tab_item := ""
+	if row_focused:
+		tab_item = str(shop._item_buttons[0].get_meta("shop_item_id", ""))
+	var tab_price := 0
+	if tab_item != "":
+		tab_price = int(shop.shop_system.call("calculate_buy_price", tab_item, 1))
+	var tab_money := MoneySystem.get_money()
+	var tab_count := 0
+	if tab_item != "":
+		tab_count = Inventory.get_item_count(tab_item)
+	var tab_on_confirm := false
+	if row_focused:
+		var tab_ev := InputEventAction.new()
+		tab_ev.action = "ui_focus_next"
+		tab_ev.pressed = true
+		shop.get_viewport().push_input(tab_ev)
+		tab_on_confirm = shop._confirm != null and shop.get_viewport().gui_get_focus_owner() == shop._confirm
+	if tab_on_confirm:
+		var accept_tab := InputEventAction.new()
+		accept_tab.action = "ui_accept"
+		accept_tab.pressed = true
+		shop.get_viewport().push_input(accept_tab)
+	var tab_money_after := MoneySystem.get_money()
+	var tab_count_after := 0
+	if tab_item != "":
+		tab_count_after = Inventory.get_item_count(tab_item)
+	assert_true(
+		row_focused
+			and tab_on_confirm
+			and tab_item != ""
+			and tab_price > 0
+			and tab_money_after == tab_money - tab_price
+			and tab_count_after == tab_count + 1,
+		"商品按钮上 ui_focus_next 落到购买，再按 ui_accept 成交一次"
+	)
+	var qty_focused: bool = false
+	if shop._quantity != null:
+		shop._quantity.value = 1
+		shop._focus_quantity()
+		qty_focused = shop._is_quantity_focus(shop.get_viewport().gui_get_focus_owner())
+	var qty_item := ""
+	if qty_focused and item_id != "":
+		qty_item = item_id
+	var unit_price := 0
+	if qty_item != "":
+		unit_price = int(shop.shop_system.call("calculate_buy_price", qty_item, 1))
+	var qty_money := MoneySystem.get_money()
+	var qty_count := 0
+	if qty_item != "":
+		qty_count = Inventory.get_item_count(qty_item)
+	if qty_focused and unit_price > 0:
+		var accept_qty := InputEventAction.new()
+		accept_qty.action = "ui_accept"
+		accept_qty.pressed = true
+		shop.get_viewport().push_input(accept_qty)
+	var qty_money_after := MoneySystem.get_money()
+	var qty_count_after := 0
+	if qty_item != "":
+		qty_count_after = Inventory.get_item_count(qty_item)
+	assert_true(
+		qty_focused
+			and qty_item != ""
+			and unit_price > 0
+			and qty_money_after == qty_money - unit_price
+			and qty_count_after == qty_count + 1,
+		"焦点在数量框时 ui_accept 只买一次，金币少一份单价，背包加一个"
+	)
+	MoneySystem.set_money(0)
+	var broke_focused: bool = false
+	if shop._quantity != null:
+		shop._focus_quantity()
+		broke_focused = shop._is_quantity_focus(shop.get_viewport().gui_get_focus_owner())
+	var broke_item := ""
+	if broke_focused and item_id != "":
+		broke_item = item_id
+	var broke_count := 0
+	if broke_item != "":
+		broke_count = Inventory.get_item_count(broke_item)
+	if broke_focused:
+		var accept_broke := InputEventAction.new()
+		accept_broke.action = "ui_accept"
+		accept_broke.pressed = true
+		shop.get_viewport().push_input(accept_broke)
+	var broke_count_after := 0
+	if broke_item != "":
+		broke_count_after = Inventory.get_item_count(broke_item)
+	assert_true(
+		broke_focused
+			and broke_item != ""
+			and MoneySystem.get_money() == 0
+			and broke_count_after == broke_count,
+		"没钱时数量框上 ui_accept 金币仍为 0，背包数量不变"
+	)
+	shop.free()
+	Inventory.load_state(inv_snapshot)
+	MoneySystem.set_money(money_before)
+	TimeManager.current_time = saved_time
+	TimeManager.current_day = saved_day
+	TimeManager.current_season = saved_season
+	print("  Shop confirm enter: All tests completed")
 
 
 func run_quest_tracker_feature_tests() -> void:
