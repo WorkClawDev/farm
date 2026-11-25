@@ -34,6 +34,7 @@ var _list_scroll: ScrollContainer
 var _item_buttons: Array[Button] = []
 var _keyboard_target: Control = null
 var _is_closing := false
+var _checkout_error: String = ""
 
 
 func _ready() -> void:
@@ -411,6 +412,7 @@ func _update_item_details() -> void:
 
 
 func _update_checkout() -> void:
+	_checkout_error = ""
 	if selected_item_id.is_empty():
 		_clear_selection()
 		return
@@ -457,6 +459,7 @@ func _set_confirm_disabled(disabled: bool) -> void:
 
 
 func _set_checkout_error(message: String) -> void:
+	_checkout_error = message
 	_set_confirm_disabled(true)
 	_status.text = message
 	_status.modulate = UIStyles.COLOR_DANGER
@@ -492,10 +495,18 @@ func _on_confirm_pressed() -> void:
 	_refresh_items()
 	_update_balance()
 	_quantity.value = 1
-	if ItemDatabase.has_item(item_id):
+	var sold_out: bool = not buying and Inventory.get_item_count(item_id) <= 0
+	if sold_out:
+		if not _item_buttons.is_empty():
+			var next_id: String = str(_item_buttons[0].get_meta("shop_item_id", ""))
+			_select_item(next_id)
+			_focus_selected_item()
+		else:
+			_clear_selection()
+	elif ItemDatabase.has_item(item_id):
 		_update_item_details()
 	var item_data: Variant = ItemDatabase.get_item(item_id)
-	var item_name := str(item_data.name) if item_data else item_id
+	var item_name: String = str(item_data.name) if item_data else item_id
 	if buying:
 		show_message("购买成功：%s ×%d（%d 金）" % [item_name, quantity, total_price])
 	else:
@@ -747,6 +758,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if _confirm != null and not _confirm.disabled:
 				_on_confirm_pressed()
+			elif not _checkout_error.is_empty():
+				show_message(_checkout_error, true)
 			elif current_mode == UIMode.BUY:
 				show_message("金币不足", true)
 			else:

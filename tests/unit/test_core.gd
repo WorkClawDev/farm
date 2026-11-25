@@ -3098,6 +3098,83 @@ func run_shop_confirm_enter_tests() -> void:
 			and broke_count_after == broke_count,
 		"没钱时购买按钮禁用，数量框上 ui_accept 提示金币不足，金币仍为 0，背包数量不变"
 	)
+	var sell_probe_id: String = ""
+	for raw_sell_id in ItemDatabase.get_all_item_ids():
+		var candidate_id: String = str(raw_sell_id)
+		var candidate_data: Variant = ItemDatabase.get_item(candidate_id)
+		if candidate_data == null:
+			continue
+		if int(candidate_data.sell_price) <= 0:
+			continue
+		if int(candidate_data.type) == ItemDatabase.ItemType.QUEST or int(candidate_data.type) == ItemDatabase.ItemType.TOOL:
+			continue
+		sell_probe_id = candidate_id
+		break
+	var sell_unit: int = 0
+	var sell_triple: int = 0
+	if sell_probe_id != "":
+		sell_unit = int(shop.shop_system.call("calculate_sell_price", sell_probe_id, 1))
+		sell_triple = int(shop.shop_system.call("calculate_sell_price", sell_probe_id, 3))
+	assert_true(
+		sell_probe_id != "" and sell_unit > 0 and sell_triple == sell_unit * 3,
+		"卖价乘以 3 等于出售单价乘以 3"
+	)
+	Inventory.clear_inventory()
+	var filler_id: String = ""
+	for raw_fill_id in ItemDatabase.get_all_item_ids():
+		var fill_candidate: String = str(raw_fill_id)
+		if fill_candidate == item_id or not ItemDatabase.has_item(fill_candidate):
+			continue
+		filler_id = fill_candidate
+		break
+	var filled_pack: bool = false
+	if filler_id != "":
+		filled_pack = Inventory.add_item(filler_id, Inventory.MAX_SLOTS * Inventory.MAX_STACK)
+	var pack_blocked: bool = item_id != "" and not Inventory.can_add_item(item_id, 1)
+	MoneySystem.set_money(100000)
+	if item_id != "":
+		shop._select_item(item_id)
+	shop._update_checkout()
+	assert_true(
+		filled_pack
+			and pack_blocked
+			and shop._confirm != null
+			and shop._confirm.disabled
+			and shop._status.text == "背包空间不足"
+			and shop._checkout_error == "背包空间不足",
+		"背包已满且金币足够时，结算提示背包空间不足"
+	)
+	Inventory.clear_inventory()
+	var sell_a: String = "turnip"
+	var sell_b: String = "green_bean"
+	var added_a: bool = Inventory.add_item(sell_a, 1)
+	var added_b: bool = Inventory.add_item(sell_b, 2)
+	shop.set_mode(ShopUI.UIMode.SELL)
+	var first_listed: String = ""
+	var second_listed: String = ""
+	if shop._item_buttons.size() >= 1:
+		first_listed = str(shop._item_buttons[0].get_meta("shop_item_id", ""))
+	if shop._item_buttons.size() >= 2:
+		second_listed = str(shop._item_buttons[1].get_meta("shop_item_id", ""))
+	if first_listed == sell_a:
+		shop._select_item(sell_a)
+	var sell_ready: bool = (
+		shop._confirm != null
+		and not shop._confirm.disabled
+		and shop.selected_item_id == sell_a
+	)
+	if sell_ready:
+		shop._on_confirm_pressed()
+	assert_true(
+		added_a
+			and added_b
+			and first_listed == sell_a
+			and second_listed == sell_b
+			and sell_ready
+			and shop.selected_item_id == sell_b
+			and not str(shop._item_meta.text).contains("持有 0"),
+		"卖掉最后一件后选中下一件，详情不再停在持有 0"
+	)
 	shop.free()
 	Inventory.load_state(inv_snapshot)
 	MoneySystem.set_money(money_before)
