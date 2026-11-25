@@ -4141,11 +4141,11 @@ func run_south_edge_c_tests() -> void:
 				var pa: Vector2 = placements[a]["pos"]
 				var pb: Vector2 = placements[b]["pos"]
 				assert_true(absf(pa.x - pb.x) >= 192.0, "pairwise south edge x gap is at least 192")
-	var decor_src := FileAccess.get_file_as_string("res://src/world/objects/FarmMapDecor.gd")
-	assert_true(decor_src.find("8.0") != -1, "FarmMapDecor passes radius 8.0")
 	var holder := Node2D.new()
 	var missing := PrivateDecor.spawn(holder, "no/such/south_edge_c.png", Vector2(3, 4), "bush", 8.0)
 	assert_true(missing == null and holder.get_child_count() == 0, "PrivateDecor.spawn returns null for a missing path")
+	var missing_zero := PrivateDecor.spawn(holder, "no/such/south_edge_c.png", Vector2(3, 4), "bush", 0.0)
+	assert_true(missing_zero == null and holder.get_child_count() == 0, "PrivateDecor.spawn radius 0 still returns null for a missing texture")
 	holder.free()
 	var packed_map = load("res://src/world/maps/content/FarmMap.tscn")
 	var map = packed_map.instantiate()
@@ -4218,14 +4218,20 @@ func run_south_edge_c_tests() -> void:
 			var body: Node = decor.get_node_or_null("%s_%d_%d" % [str(want_e[2]), int(feet.x), int(feet.y)])
 			var tex_ok := ResourceLoader.exists(PrivateDecor.PRIVATE_ROOT + str(want_e[0]))
 			if tex_ok:
-				var radius := -1.0
+				var collision_count: int = 0
+				var radius: float = -1.0
 				if body != null:
 					for child in body.get_children():
 						if child is CollisionShape2D:
-							var shape := (child as CollisionShape2D).shape as CircleShape2D
+							collision_count += 1
+							var shape: CircleShape2D = (child as CollisionShape2D).shape as CircleShape2D
 							if shape != null:
 								radius = shape.radius
-				assert_true(body != null and absf(radius - 8.0) < 0.01, "south prop %d spawns with radius 8" % n)
+				var kind: String = str(want_e[2])
+				if kind == "bush":
+					assert_true(body != null and collision_count == 0, "south bush %d has no CollisionShape2D" % n)
+				else:
+					assert_true(body != null and kind == "rock" and collision_count == 1 and absf(radius - 8.0) < 0.01, "south rock %d CircleShape2D radius is 8" % n)
 			else:
 				assert_true(body == null, "missing private root skips south prop %d" % n)
 	var snapshot: Dictionary = FarmState.get_save_state()

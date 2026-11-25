@@ -19,6 +19,7 @@ static func load_texture(relative_path: String) -> Texture2D:
 
 ## Spawns a y-sorted StaticBody2D whose origin sits at the feet (bottom-centre
 ## of the sprite). Returns null when the private texture is missing.
+## radius 0 = no collision.
 static func spawn(parent: Node2D, relative_path: String, feet: Vector2, kind: String = "decor", radius: float = -1.0) -> StaticBody2D:
 	var texture := load_texture(relative_path)
 	if texture == null:
@@ -41,21 +42,22 @@ static func spawn(parent: Node2D, relative_path: String, feet: Vector2, kind: St
 	sprite.position = Vector2(0, -display_h * 0.5)
 	body.add_child(sprite)
 
-	var collision := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	if radius >= 0.0:
-		shape.radius = radius
-	else:
-		match kind:
-			"tree":
-				shape.radius = 14.0
-			"bush":
-				shape.radius = 10.0
-			_:
-				shape.radius = 12.0
-	collision.shape = shape
-	collision.position = Vector2(0, -4)
-	body.add_child(collision)
+	if radius != 0.0:
+		var collision := CollisionShape2D.new()
+		var shape := CircleShape2D.new()
+		if radius >= 0.0:
+			shape.radius = radius
+		else:
+			match kind:
+				"tree":
+					shape.radius = 14.0
+				"bush":
+					shape.radius = 10.0
+				_:
+					shape.radius = 12.0
+		collision.shape = shape
+		collision.position = Vector2(0, -4)
+		body.add_child(collision)
 
 	parent.add_child(body)
 	return body
