@@ -95,6 +95,12 @@ func _ready() -> void:
 				player_node.global_position = player_spawn.global_position
 		var player_camera := player_node.get_node_or_null("Camera2D") as Camera2D
 		map_root.apply_camera_limits(player_camera)
+		if player_camera != null:
+			var core_limits := farm_core_camera_limits()
+			player_camera.limit_left = core_limits.position.x
+			player_camera.limit_top = core_limits.position.y
+			player_camera.limit_right = core_limits.end.x
+			player_camera.limit_bottom = core_limits.end.y
 		_update_house_camera_follow()
 	AudioManager.update_location_bgm("farm")
 
@@ -581,6 +587,10 @@ func _try_enter_house() -> void:
 ## where the limit clamp parks the player under the quest panel (w5/w6).
 const HOUSE_CAMERA_SOUTH_APRON := 220.0
 const HOUSE_CAMERA_EAST_PAD := 180.0
+const CAMERA_BASE_OFFSET := Vector2(0, -33)
+static func farm_core_camera_limits() -> Rect2i:
+	# Top is 4 rows north of the wall so the highland/ramp top (y≈0-120) is not pinned under the HUD; those rows are cliff tiles.
+	return Rect2i(0, -256, 1792, 1536)
 
 
 ## Rect2 of map limits (limit_left/top, size to limit_right/bottom).
@@ -632,6 +642,33 @@ static func house_camera_follow_offset(player_pos: Vector2, follow_region: Rect2
 	else:
 		visible.y = clamped.y
 	return visible - clamped
+
+
+## Offset Godot adds after the limit clamp. Mid-map this is exactly base.
+## On a limit edge it shrinks so the visible top-left stays inside limits.
+## follow_region does not move the target; the house and open field share it.
+static func camera_offset_for(player_pos: Vector2, follow_region: Rect2, limits: Rect2, screen_size: Vector2, base: Vector2) -> Vector2:
+	if screen_size.x <= 1.0 or screen_size.y <= 1.0:
+		return Vector2.ZERO
+	var _follow_region := follow_region
+	var clamped := _camera_top_left_in_limits(player_pos - screen_size * 0.5, limits, screen_size)
+	var desired := player_pos + base - screen_size * 0.5
+	var visible := _camera_top_left_in_limits(desired, limits, screen_size)
+	return visible - clamped
+
+
+## Godot's limit clamp of a view top-left. An axis smaller than the screen is centred.
+static func _camera_top_left_in_limits(top_left: Vector2, limits: Rect2, screen_size: Vector2) -> Vector2:
+	var clamped := top_left
+	if limits.size.x <= screen_size.x:
+		clamped.x = limits.position.x + (limits.size.x - screen_size.x) * 0.5
+	else:
+		clamped.x = clampf(top_left.x, limits.position.x, limits.end.x - screen_size.x)
+	if limits.size.y <= screen_size.y:
+		clamped.y = limits.position.y + (limits.size.y - screen_size.y) * 0.5
+	else:
+		clamped.y = clampf(top_left.y, limits.position.y, limits.end.y - screen_size.y)
+	return clamped
 
 
 ## Greater Y draws in front. The house root sits on the foundation bottom.
@@ -1073,20 +1110,20 @@ func _update_house_camera_follow() -> void:
 	var camera := player.get_node_or_null("Camera2D") as Camera2D
 	if camera == null:
 		return
+	var region := Rect2()
 	var house := layout_root.get_node_or_null("PlayerHouseExterior") as HouseExterior if layout_root != null else null
-	if house == null:
-		camera.offset = Vector2.ZERO
-		return
-	var region := house_camera_follow_region(
-		house.get_door_global_position(),
-		house.get_visual_center_global_position(),
-		house.get_display_size()
-	)
-	camera.offset = house_camera_follow_offset(
+	if house != null:
+		region = house_camera_follow_region(
+			house.get_door_global_position(),
+			house.get_visual_center_global_position(),
+			house.get_display_size()
+		)
+	camera.offset = camera_offset_for(
 		player.global_position,
 		region,
 		camera_limit_rect(camera),
-		_camera_visible_world_size(camera)
+		_camera_visible_world_size(camera),
+		CAMERA_BASE_OFFSET
 	)
 
 

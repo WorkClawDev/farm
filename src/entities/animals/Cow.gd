@@ -13,10 +13,11 @@ func _ready() -> void:
 	frame_px = 256
 	idle_frames = 4
 	walk_frames = 6
-	sprite_offset = Vector2(0, -15)  # BUG-60: feet 32px below origin, same as Player/NPC
+	sprite_offset = Vector2(0, 9)  # feet stay 32px below origin at sprite scale 0.5 (was (0, -15) at 0.8)
 	private_body_radius = 30.0
 	private_interaction_radius = 72.0
-	private_sprite_scale = 0.8
+	private_sprite_scale = 0.5
+	private_collision_scale = 0.8
 	super._ready()
 
 ## 获取产品ID

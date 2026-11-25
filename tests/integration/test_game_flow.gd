@@ -155,9 +155,10 @@ func _exercise_scene(scene_name: String, scene_path: String) -> void:
 			var farm_map := instance.get_node_or_null("FarmMap") as EditableMap2D
 			var farm_player := instance.find_child("Player", true, false) as Player
 			var farm_camera := farm_player.get_node_or_null("Camera2D") as Camera2D if farm_player != null else null
+			var core_limits := Farm.farm_core_camera_limits()
 			_record(
-				"农场摄像机被限制在 50x35 地图边缘内",
-				farm_map != null and farm_map.camera_limits_match(farm_camera)
+				"农场摄像机被限制在围墙核心区内",
+				farm_camera != null and Farm.camera_limit_rect(farm_camera) == Rect2(core_limits)
 			)
 			var house_for_camera := instance.find_child("PlayerHouseExterior", true, false) as HouseExterior
 			var south_of_foundation := (
@@ -195,19 +196,31 @@ func _exercise_scene(scene_name: String, scene_path: String) -> void:
 				await get_tree().process_frame
 				var view_center := farm_camera.get_screen_center_position()
 				var view_px := farm_camera.get_viewport().get_visible_rect().size
-				var view_half := Vector2(view_px.x / farm_camera.zoom.x, view_px.y / farm_camera.zoom.y) * 0.5
-				var map_bounds := farm_map.get_global_world_rect()
+				var screen := Vector2(view_px.x / farm_camera.zoom.x, view_px.y / farm_camera.zoom.y)
+				var limits := Rect2(core_limits)
+				var view_half := screen * 0.5
 				var view_left := view_center.x - view_half.x
 				var view_top := view_center.y - view_half.y
 				var view_right := view_center.x + view_half.x
 				var view_bottom := view_center.y + view_half.y
+				var limits_center := limits.get_center()
+				var x_inside := (
+					limits.size.x > screen.x
+					and view_left >= limits.position.x
+					and view_right <= limits.end.x
+				)
+				var x_centered := limits.size.x <= screen.x and absf(view_center.x - limits_center.x) < 1.0
+				var y_inside := (
+					limits.size.y > screen.y
+					and view_top >= limits.position.y
+					and view_bottom <= limits.end.y
+				)
+				var y_centered := limits.size.y <= screen.y and absf(view_center.y - limits_center.y) < 1.0
 				_record(
-					"站在农舍西北时可视矩形不超出地图，镜头限制仍是地图边界",
-					view_left >= 0.0
-						and view_top >= 0.0
-						and view_right <= map_bounds.end.x
-						and view_bottom <= map_bounds.end.y
-						and farm_map.camera_limits_match(farm_camera)
+					"站在农舍西北时可视矩形不超出围墙核心区",
+					(x_inside or x_centered)
+						and (y_inside or y_centered)
+						and Farm.camera_limit_rect(farm_camera) == limits
 				)
 				_record(
 					"站在农舍西北时玩家在画面内且离每条边至少 32px",
@@ -216,19 +229,25 @@ func _exercise_scene(scene_name: String, scene_path: String) -> void:
 						and farm_player.global_position.x <= view_right - 32.0
 						and farm_player.global_position.y <= view_bottom - 32.0
 				)
-				farm_player.global_position = Vector2(1600, 1100)
+				farm_player.global_position = Vector2(900, 700)
 				await get_tree().process_frame
 				await get_tree().process_frame
+				var player_pos := farm_player.global_position
+				var expected_center := Farm._camera_top_left_in_limits(player_pos + Farm.CAMERA_BASE_OFFSET - screen * 0.5, limits, screen) + screen * 0.5
 				_record(
 					"地图中间镜头中心跟住玩家",
-					farm_camera.get_screen_center_position().distance_to(farm_player.global_position) < 12.0
+					farm_camera.get_screen_center_position().distance_to(expected_center) < 12.0
+						and farm_camera.offset.distance_to(Farm.camera_offset_for(player_pos, Rect2(), limits, screen, Farm.CAMERA_BASE_OFFSET)) < 1.0
 				)
-				farm_player.global_position = Vector2(2500, 1800)
+				farm_player.global_position = Vector2(1500, 1100)
 				await get_tree().process_frame
 				await get_tree().process_frame
+				player_pos = farm_player.global_position
 				_record(
-					"离开农舍后镜头仍受地图边界限制",
-					farm_camera.offset.length() < 1.0 and farm_map.camera_limits_match(farm_camera)
+					"离开农舍后镜头仍受围墙核心区限制",
+					farm_camera.offset.distance_to(Farm.camera_offset_for(player_pos, Rect2(), limits, screen, Farm.CAMERA_BASE_OFFSET)) < 1.0
+						and Farm.camera_limit_rect(farm_camera) == limits
+						and limits == Rect2(core_limits)
 				)
 				farm_player.global_position = saved_pos
 				farm_player.velocity = Vector2.ZERO
@@ -654,7 +673,7 @@ func _assert_animal_private_art(animal: Animal, animal_label: String) -> void:
 					var expect_idle := 6 if animal_label == "Chicken" else 4
 					_record("%s idle_down frame count" % animal_label, frames.get_frame_count("idle_down") == expect_idle)
 				_record("%s Sprite2D hidden when animated" % animal_label, sprite != null and sprite.visible == false)
-				var expect_scale := 0.8 if animal_label in ["Pig", "Cow", "Sheep"] else 1.0
+				var expect_scale := 0.5
 				_record(
 					"%s private sprite scale is %.1f" % [animal_label, expect_scale],
 					animal.anim_sprite.scale.is_equal_approx(Vector2.ONE * expect_scale)

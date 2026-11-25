@@ -52,9 +52,10 @@ const PRIVATE_ROOT := "res://assets/private/topdown_farm/"
 @export var sprite_offset: Vector2 = Vector2(0, -34)
 @export var private_body_radius: float = 0.0
 @export var private_interaction_radius: float = 0.0
-## Uniform size of the CraftPix sprite (baked foot shadow included). Body and
-## interaction radii and the cow product point are multiplied by it too.
+## Uniform size of the CraftPix sprite (baked foot shadow included).
 @export var private_sprite_scale: float = 1.0
+## 碰撞/交互半径和出产点的世界尺寸系数，独立于贴图缩放
+@export var private_collision_scale: float = 1.0
 const PRIVATE_FPS := 10.0
 const PRIVATE_ROWS := [
 	"idle_down", "idle_up", "idle_left", "idle_right",
@@ -221,13 +222,13 @@ func _apply_private_collision_sizes() -> void:
 	if private_body_radius > 0.0 and has_node("CollisionShape2D"):
 		var body_cs := $CollisionShape2D as CollisionShape2D
 		if body_cs and body_cs.shape is CircleShape2D:
-			(body_cs.shape as CircleShape2D).radius = private_body_radius * private_sprite_scale
+			(body_cs.shape as CircleShape2D).radius = private_body_radius * private_collision_scale
 	if private_interaction_radius > 0.0 and has_node("InteractionArea/CollisionShape2D"):
 		var ia_cs := get_node("InteractionArea/CollisionShape2D") as CollisionShape2D
 		if ia_cs and ia_cs.shape is CircleShape2D:
-			(ia_cs.shape as CircleShape2D).radius = private_interaction_radius * private_sprite_scale
+			(ia_cs.shape as CircleShape2D).radius = private_interaction_radius * private_collision_scale
 	if product_spawn_point and animal_type == "cow":
-		product_spawn_point.position = Vector2(0, 24) * private_sprite_scale
+		product_spawn_point.position = Vector2(0, 24) * private_collision_scale
 
 ## 喂养动物
 func feed(food_item_id: String = "") -> bool:

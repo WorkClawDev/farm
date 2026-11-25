@@ -480,7 +480,7 @@ func _play_use_feedback() -> void:
 ## shop, menus) and with reduce_motion.
 const BREATH_PERIOD := 2.2
 const BREATH_AMOUNT := 0.025
-const SPRITE_BASE_SCALE := Vector2(1, 1)  # player_sheet cells are already 80×132
+const SPRITE_BASE_SCALE := Vector2(0.5, 0.5)  # player_sheet cells are already 80×132
 const SPRITE_FEET_Y := 32.0  # frame bottom, in texture pixels below the sprite centre
 var _breath_time := 0.0
 var _breathing := false

@@ -171,7 +171,8 @@ anims/up_walk = SubResource("Animation_up_walk")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 enabled = true
-zoom = Vector2(1, 1)
+zoom = Vector2(0.75, 0.75)
+offset = Vector2(0, -33)
 
 [node name="InteractionArea" type="Area2D" parent="."]
 collision_layer = 0

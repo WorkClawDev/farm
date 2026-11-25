@@ -53,6 +53,7 @@ func _ready() -> void:
 	run_dirt_path_mask_tests()
 	run_map_road_tests()
 	run_cliff_north_wall_tests()
+	run_animal_scale_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -516,7 +517,7 @@ func _assert_grid_sheet_npc(npc: NPC, sheet_name: String, label: String) -> void
 		str(sprite.texture.resource_path).ends_with("characters_iceburgdragon/" + sheet_name),
 		"%s texture is the iceburgdragon sheet" % label
 	)
-	assert_true(sprite.offset == Vector2(0, -62) and sprite.scale == Vector2.ONE, "%s offset and scale match the player" % label)
+	assert_true(sprite.offset == Vector2(0, -62) and sprite.scale == NPC.SPRITE_BASE_SCALE, "%s offset and scale match the player" % label)
 	npc.is_walking = false
 	assert_true(npc._get_sprite_frame(NPC.Direction.UP) == 4, "%s up frame is 4" % label)
 	assert_true(npc._get_sprite_frame(NPC.Direction.LEFT) == 8, "%s left frame is 8" % label)
@@ -533,7 +534,7 @@ func _assert_grid_sheet_npc(npc: NPC, sheet_name: String, label: String) -> void
 		"%s foot collision is 24x16 at (0, -8)" % label
 	)
 	var prompt := npc.get_node("InteractPrompt") as Node2D
-	assert_true(is_equal_approx(prompt.position.y, -134.0), "%s interact prompt sits above the 132px head" % label)
+	assert_true(is_equal_approx(prompt.position.y, -68.0), "%s interact prompt sits above the 66px head" % label)
 
 
 func _assert_lpc_sheet_npc(npc: NPC, sheet_name: String, label: String) -> void:
@@ -558,6 +559,7 @@ func _assert_legacy_strip_npc(packed: PackedScene) -> void:
 		legacy_path = str(legacy_sprite.texture.resource_path)
 	if legacy_path.ends_with("ninja_adventure/npc_sheets/fisherman_old_jack_sheet.png"):
 		assert_true(legacy_sprite.hframes == 8 and legacy_sprite.vframes == 1, "Old 8x1 NPC keeps hframes 8")
+		assert_true(legacy_sprite.scale == Vector2.ONE, "Old 8x1 NPC keeps sprite scale 1.0")
 		var legacy_body := legacy.get_node("CollisionShape2D") as CollisionShape2D
 		var legacy_shape := legacy_body.shape as RectangleShape2D
 		assert_true(
@@ -580,17 +582,17 @@ func _assert_lily_shop_overhead() -> void:
 	shop.add_child(prompt)
 	add_child(shop)
 	var sprite := shop.get_node("Sprite2D") as Sprite2D
-	var head_top := sprite.position.y + sprite.get_rect().position.y
+	var head_top := sprite.position.y + sprite.get_rect().position.y * sprite.scale.y
 	var beacon := shop.get_node_or_null("ShopBeacon") as Label
 	assert_true(beacon != null and beacon.text == "商店", "Lily has a shop label")
 	if beacon:
 		assert_true(
 			beacon.size.y >= 22.0 and beacon.position.y + beacon.size.y <= head_top + 0.01,
-			"Lily shop label sits above the 132px head"
+			"Lily shop label sits above the 66px head"
 		)
 		var live_prompt := shop.get_node("InteractPrompt") as Node2D
 		assert_true(live_prompt.position.y <= beacon.position.y, "Lily interact prompt sits above the shop label")
-		assert_true(live_prompt.position.y <= head_top + 0.01, "Lily interact prompt sits above the 132px head")
+		assert_true(live_prompt.position.y <= head_top + 0.01, "Lily interact prompt sits above the 66px head")
 	shop.free()
 
 func run_map_editor_resource_tests():
@@ -2680,6 +2682,10 @@ func run_tool_number_hotkey_tests() -> void:
 
 func run_house_camera_follow_tests() -> void:
 	print("\n[House Camera Follow]")
+	assert_true(Player.SPRITE_BASE_SCALE == Vector2(0.5, 0.5), "Player SPRITE_BASE_SCALE is half size")
+	assert_true(NPC.SPRITE_BASE_SCALE == Vector2(0.5, 0.5), "NPC SPRITE_BASE_SCALE is half size")
+	assert_true(Farm.farm_core_camera_limits() == Rect2i(0, -256, 1792, 1536), "Farm core camera limits reach 4 rows north of the wall")
+	assert_true(Farm.CAMERA_BASE_OFFSET == Vector2(0, -33), "Farm camera base offset is (0, -33)")
 	var screen := Vector2(1280, 720)
 	var limits := Rect2(0, 0, 3200, 2240)
 	var door := Vector2(841, 286)
@@ -2703,6 +2709,8 @@ func run_house_camera_follow_tests() -> void:
 		"Northwest view stays inside the map limits"
 	)
 	var door_offset := Farm.house_camera_follow_offset(door, region, limits, screen)
+	assert_true(door_offset == Vector2.ZERO, "Door follow offset stays zero with the camhouse limits")
+	assert_true(Farm.CAMERA_BASE_OFFSET + door_offset == Farm.CAMERA_BASE_OFFSET, "Door camera offset equals CAMERA_BASE_OFFSET")
 	var door_raw := door - screen * 0.5
 	var door_desired := Vector2(
 		clampf(door_raw.x, limits.position.x, limits.end.x - screen.x),
@@ -2750,8 +2758,27 @@ func run_house_camera_follow_tests() -> void:
 		Farm.house_camera_follow_offset(Vector2(3100, 1800), region, limits, screen) == Vector2.ZERO,
 		"The far edge keeps a zero offset"
 	)
+	var wide_screen := Vector2(1706.67, 960)
+	var core_limits := Rect2(0, 0, 1792, 1280)
+	var mid_offset := Farm.camera_offset_for(Vector2(900, 700), region, core_limits, wide_screen, Farm.CAMERA_BASE_OFFSET)
+	assert_true(mid_offset == Vector2(0, -33), "Mid-map camera offset is exactly the base (0, -33)")
+	var top_pos := Vector2(520, 220)
+	var top_offset := Farm.camera_offset_for(top_pos, region, core_limits, wide_screen, Farm.CAMERA_BASE_OFFSET)
+	assert_true(top_offset == Vector2(0, 0), "Top edge camera offset shrinks to (0, 0)")
+	var top_left_y := clampf(top_pos.y - wide_screen.y * 0.5, core_limits.position.y, core_limits.end.y - wide_screen.y)
+	var view_top := top_left_y + top_offset.y
+	assert_true(view_top >= 0.0, "Top edge view_top stays inside the core limits")
+	var boundary_offset := Farm.camera_offset_for(Vector2(900, 513), region, core_limits, wide_screen, Farm.CAMERA_BASE_OFFSET)
+	assert_true(boundary_offset == Vector2(0, -33), "Offset is the full base exactly at the top boundary (480 + 33)")
 	assert_true(Farm.actor_draws_in_front_of_house(360.0, 278.0), "South of the foundation the player draws in front")
 	assert_true(not Farm.actor_draws_in_front_of_house(200.0, 278.0), "North of the foundation the wall draws in front")
+	var farm_limits := Rect2(Farm.farm_core_camera_limits())
+	var small_screen := Vector2(1024, 576) / 0.75
+	for hp: Vector2 in [Vector2(1500, 16), Vector2(1400, 60)]:
+		var hl_offset := Farm.camera_offset_for(hp, region, farm_limits, small_screen, Farm.CAMERA_BASE_OFFSET)
+		var hl_top := clampf(hp.y - small_screen.y * 0.5, farm_limits.position.y, farm_limits.end.y - small_screen.y) + hl_offset.y
+		# head is 66px above the feet; HUD covers about the top 100 screen px (=133 world px at zoom 0.75)
+		assert_true(hp.y - 66.0 - hl_top >= 133.0, "Highland player at %s stays below the top HUD band" % hp)
 	print("  House camera follow: All tests completed")
 
 
@@ -3825,4 +3852,43 @@ func run_cliff_north_wall_tests() -> void:
 	)
 	map.free()
 	print("  Cliff north wall: All tests completed")
+
+
+func run_animal_scale_tests() -> void:
+	print("\n[Animal Scale Tests]")
+	_assert_scaled_animal(Cow.new(), 0.8, "Cow", 30.0 * 0.8, 72.0 * 0.8, Vector2(0, 24) * 0.8)
+	_assert_scaled_animal(Pig.new(), 0.8, "Pig", 22.0 * 0.8, 56.0 * 0.8, Vector2.ZERO)
+	_assert_scaled_animal(Sheep.new(), 0.8, "Sheep", -1.0, -1.0, Vector2.ZERO)
+	_assert_scaled_animal(Chicken.new(), 1.0, "Chicken", 14.0, 48.0, Vector2.ZERO)
+	print("  Animal scale: All tests completed")
+
+
+func _assert_scaled_animal(animal: Animal, collision_scale: float, label: String, body_radius: float, interaction_radius: float, product_point: Vector2) -> void:
+	var body := CollisionShape2D.new()
+	body.name = "CollisionShape2D"
+	body.shape = CircleShape2D.new()
+	animal.add_child(body)
+	var area := Area2D.new()
+	area.name = "InteractionArea"
+	var interact := CollisionShape2D.new()
+	interact.name = "CollisionShape2D"
+	interact.shape = CircleShape2D.new()
+	area.add_child(interact)
+	animal.add_child(area)
+	var spawn := Marker2D.new()
+	spawn.name = "ProductSpawnPoint"
+	animal.add_child(spawn)
+	animal.product_spawn_point = spawn
+	animal._ready()
+	animal._apply_private_collision_sizes()
+	assert_true(animal.private_sprite_scale == 0.5, "%s private_sprite_scale should be 0.5" % label)
+	assert_true(animal.private_collision_scale == collision_scale, "%s private_collision_scale should be %s" % [label, collision_scale])
+	if body_radius >= 0.0:
+		assert_true(is_equal_approx((body.shape as CircleShape2D).radius, body_radius), "%s body radius should be %s" % [label, body_radius])
+	if interaction_radius >= 0.0:
+		var shape := interact.shape as CircleShape2D
+		assert_true(shape != null and is_equal_approx(shape.radius, interaction_radius), "%s interaction radius should be %s" % [label, interaction_radius])
+	if label == "Cow":
+		assert_true(animal.product_spawn_point != null and animal.product_spawn_point.position == product_point, "Cow product point should be (0, 24) * 0.8")
+	animal.free()
 

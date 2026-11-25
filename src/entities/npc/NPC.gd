@@ -75,7 +75,7 @@ const IDLE_FRAMES = {
 	Direction.RIGHT: 4
 }
 ## Stage B: Ninja Adventure 64px sheets (16×4). Procedural VillagerIllustration retired.
-const SPRITE_BASE_SCALE := Vector2(1, 1)
+const SPRITE_BASE_SCALE := Vector2(0.5, 0.5)
 ## 320x528 iceburgdragon sheets: 4 columns x 4 rows, cell 80x132.
 ## Rows: down, up, left, right. Walk columns 0-3 at 8 fps. Idle is column 0.
 const GRID_SHEET_COLUMNS := 4
@@ -103,7 +103,8 @@ func _setup_character_visual() -> void:
 		illustration.queue_free()
 	if sprite:
 		sprite.visible = true
-		sprite.scale = SPRITE_BASE_SCALE
+		# Only 320x528 grid sheets shrink to 0.5; 8x1 Ninja strips (64px) stay at 1.0.
+		sprite.scale = SPRITE_BASE_SCALE if _sprite_uses_grid_sheet() else Vector2.ONE
 		if sprite.texture and sprite.hframes < 2:
 			# Prefer npcs.json / scene override sheet (8 frames).
 			pass
@@ -234,11 +235,12 @@ func _apply_sprite_data(data: Dictionary) -> void:
 		sprite.vframes = GRID_SHEET_ROWS
 		sprite.centered = true
 		sprite.offset = GRID_SHEET_OFFSET
+		sprite.scale = SPRITE_BASE_SCALE
 	else:
 		# 8x1 Ninja strips stay on the old layout. Do not touch offset or centered.
 		sprite.hframes = 8 if texture.get_width() >= texture.get_height() * 4 else 1
 		sprite.vframes = 1
-	sprite.scale = SPRITE_BASE_SCALE
+		sprite.scale = Vector2.ONE
 	sprite.visible = true
 	sprite.frame = _get_sprite_frame(current_direction)
 	_apply_tall_actor_layout()
@@ -526,7 +528,8 @@ func _texture_is_grid_sheet(texture: Texture2D) -> bool:
 	return width == GRID_CELL_SIZE.x * GRID_SHEET_COLUMNS and height == GRID_CELL_SIZE.y * GRID_SHEET_ROWS
 
 ## 320x528 4x4 sheets use the player's 24x16 foot box. Overhead labels and the
-## interact prompt sit fully above the 132px head. 8x1 strips keep the scene layout.
+## interact prompt sit fully above the scaled head (132 * SPRITE_BASE_SCALE.y + 2).
+## 8x1 strips keep the scene layout.
 func _apply_tall_actor_layout() -> void:
 	if not _sprite_uses_grid_sheet():
 		return
@@ -536,7 +539,8 @@ func _apply_tall_actor_layout() -> void:
 		collision_shape.shape = foot
 		collision_shape.position = Vector2(0, -8)
 	# ceiling is the lowest y the next widget's bottom edge may use.
-	var ceiling := _grid_sheet_head_top() - GRID_HEAD_CLEARANCE
+	# 132px cell * scale + 2px gap. Half scale sits at -68.
+	var ceiling := _grid_sheet_head_top() - 2.0
 	for child in get_children():
 		if child is Label and child.position.y < 0.0:
 			var label := child as Label
@@ -554,10 +558,7 @@ func _apply_tall_actor_layout() -> void:
 		prompt.position.y = ceiling
 
 func _grid_sheet_head_top() -> float:
-	if sprite == null:
-		return GRID_SHEET_OFFSET.y - float(GRID_CELL_SIZE.y) * 0.5
-	var rect := sprite.get_rect()
-	return sprite.position.y + rect.position.y * sprite.scale.y
+	return -float(GRID_CELL_SIZE.y) * SPRITE_BASE_SCALE.y
 
 ## 面向玩家
 func face_position(target_pos: Vector2) -> void:

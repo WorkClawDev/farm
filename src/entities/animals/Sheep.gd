@@ -19,8 +19,9 @@ func _ready() -> void:
 	frame_px = 128
 	idle_frames = 4
 	walk_frames = 6
-	sprite_offset = Vector2(0, -8)  # feet 32px below origin, same as Player/NPC
-	private_sprite_scale = 0.8
+	sprite_offset = Vector2(0, 16)  # feet stay 32px below origin at sprite scale 0.5 (was (0, -8) at 0.8)
+	private_sprite_scale = 0.5
+	private_collision_scale = 0.8
 	super._ready()
 
 func get_product_id() -> String:
