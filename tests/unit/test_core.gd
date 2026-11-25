@@ -2954,6 +2954,12 @@ func run_shop_confirm_enter_tests() -> void:
 	if shop_open:
 		shop.open("seed_shop")
 		shop.set_mode(ShopUI.UIMode.BUY)
+	var path_unit := int(shop.shop_system.call("calculate_buy_price", "dirt_path", 1))
+	var path_triple := int(shop.shop_system.call("calculate_buy_price", "dirt_path", 3))
+	assert_true(
+		shop_open and path_unit > 0 and path_triple == path_unit * 3,
+		"土路买 3 件的价格等于单价乘以 3"
+	)
 	var item_id := ""
 	if not shop._item_buttons.is_empty():
 		item_id = str(shop._item_buttons[0].get_meta("shop_item_id", ""))
@@ -3041,6 +3047,7 @@ func run_shop_confirm_enter_tests() -> void:
 	if qty_item != "":
 		qty_count = Inventory.get_item_count(qty_item)
 	if qty_focused and unit_price > 0:
+		shop._status.text = ""
 		var accept_qty := InputEventAction.new()
 		accept_qty.action = "ui_accept"
 		accept_qty.pressed = true
@@ -3057,7 +3064,13 @@ func run_shop_confirm_enter_tests() -> void:
 			and qty_count_after == qty_count + 1,
 		"焦点在数量框时 ui_accept 只买一次，金币少一份单价，背包加一个"
 	)
+	assert_true(
+		qty_focused and str(shop._status.text).contains("购买成功"),
+		"数量框按 Enter 买成功后提示购买成功"
+	)
 	MoneySystem.set_money(0)
+	shop._update_checkout()
+	var broke_disabled: bool = shop._confirm != null and shop._confirm.disabled
 	var broke_focused: bool = false
 	if shop._quantity != null:
 		shop._focus_quantity()
@@ -3079,9 +3092,11 @@ func run_shop_confirm_enter_tests() -> void:
 	assert_true(
 		broke_focused
 			and broke_item != ""
+			and broke_disabled
+			and shop._status.text == "金币不足"
 			and MoneySystem.get_money() == 0
 			and broke_count_after == broke_count,
-		"没钱时数量框上 ui_accept 金币仍为 0，背包数量不变"
+		"没钱时购买按钮禁用，数量框上 ui_accept 提示金币不足，金币仍为 0，背包数量不变"
 	)
 	shop.free()
 	Inventory.load_state(inv_snapshot)

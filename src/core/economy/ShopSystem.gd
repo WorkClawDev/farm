@@ -313,7 +313,8 @@ func calculate_buy_price(item_id: String, quantity: int = 1) -> int:
 				base_price = shop_item.buy_price_override
 			break
 
-	return int(base_price * _current_shop.buy_multiplier * quantity)
+	var unit := int(base_price * _current_shop.buy_multiplier)
+	return unit * quantity
 
 ## 计算出售价格
 func calculate_sell_price(item_id: String, quantity: int = 1) -> int:
@@ -324,7 +325,8 @@ func calculate_sell_price(item_id: String, quantity: int = 1) -> int:
 	if item_data == null:
 		return 0
 
-	return int(item_data.sell_price * _current_shop.sell_multiplier * quantity)
+	var unit := int(item_data.sell_price * _current_shop.sell_multiplier)
+	return unit * quantity
 
 ## 购买物品
 func buy_item(item_id: String, quantity: int = 1) -> bool:

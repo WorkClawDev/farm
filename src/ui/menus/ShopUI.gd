@@ -474,17 +474,32 @@ func _is_sellable(item_data: Variant) -> bool:
 func _on_confirm_pressed() -> void:
 	if selected_item_id.is_empty() or _confirm.disabled:
 		return
+	var item_id := selected_item_id
+	var quantity := selected_quantity
+	var buying := current_mode == UIMode.BUY
 	var success: bool = (
-		shop_system.buy_item(selected_item_id, selected_quantity)
-		if current_mode == UIMode.BUY
-		else shop_system.sell_item(selected_item_id, selected_quantity)
+		shop_system.buy_item(item_id, quantity)
+		if buying
+		else shop_system.sell_item(item_id, quantity)
 	)
-	if success:
-		_refresh_items()
-		_update_balance()
-		_quantity.value = 1
-		if ItemDatabase.has_item(selected_item_id):
-			_update_item_details()
+	if not success:
+		return
+	var total_price: int = (
+		shop_system.calculate_buy_price(item_id, quantity)
+		if buying
+		else shop_system.calculate_sell_price(item_id, quantity)
+	)
+	_refresh_items()
+	_update_balance()
+	_quantity.value = 1
+	if ItemDatabase.has_item(item_id):
+		_update_item_details()
+	var item_data: Variant = ItemDatabase.get_item(item_id)
+	var item_name := str(item_data.name) if item_data else item_id
+	if buying:
+		show_message("购买成功：%s ×%d（%d 金）" % [item_name, quantity, total_price])
+	else:
+		show_message("出售成功：%s ×%d（%d 金）" % [item_name, quantity, total_price])
 
 
 func _on_quantity_changed(value: float) -> void:
@@ -732,8 +747,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if _confirm != null and not _confirm.disabled:
 				_on_confirm_pressed()
+			elif current_mode == UIMode.BUY:
+				show_message("金币不足", true)
 			else:
-				show_message("钱不够或无法购买", true)
+				show_message("无法出售", true)
 		elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_right"):
 			get_viewport().set_input_as_handled()
 			_queue_focus(_confirm if _confirm != null and not _confirm.disabled else _close_button)
