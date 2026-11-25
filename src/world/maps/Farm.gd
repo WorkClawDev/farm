@@ -589,7 +589,7 @@ const HOUSE_CAMERA_SOUTH_APRON := 220.0
 const HOUSE_CAMERA_EAST_PAD := 180.0
 const CAMERA_BASE_OFFSET := Vector2(0, -33)
 ## bottom HUD 124 screen px / zoom 0.75 plus a small gap.
-const HUD_BOTTOM_CAMERA_MARGIN := 176
+const HUD_BOTTOM_CAMERA_MARGIN := GameConstants.HUD_BOTTOM_CAMERA_MARGIN
 static func farm_core_camera_limits() -> Rect2i:
 	# Top is 4 rows north of the wall so the highland/ramp top (y≈0-120) is not pinned under the HUD; those rows are cliff tiles.
 	# Bottom is the south edge (1280) plus HUD_BOTTOM_CAMERA_MARGIN so row 18 clears the stamina panel.

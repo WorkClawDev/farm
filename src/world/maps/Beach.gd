@@ -57,7 +57,7 @@ func _setup_map() -> void:
 		var beach_camera := player.get_node_or_null("Camera2D") as Camera2D
 		map_root.apply_camera_limits(beach_camera)
 		if beach_camera != null:
-			beach_camera.limit_bottom += Farm.HUD_BOTTOM_CAMERA_MARGIN
+			beach_camera.limit_bottom += GameConstants.HUD_BOTTOM_CAMERA_MARGIN
 	print("[Beach] Authored map loaded: ", map_root.map_id)
 
 func _setup_ui() -> void:

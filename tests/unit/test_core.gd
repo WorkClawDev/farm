@@ -2685,7 +2685,7 @@ func run_house_camera_follow_tests() -> void:
 	print("\n[House Camera Follow]")
 	assert_true(Player.SPRITE_BASE_SCALE == Vector2(0.5, 0.5), "Player SPRITE_BASE_SCALE is half size")
 	assert_true(NPC.SPRITE_BASE_SCALE == Vector2(0.5, 0.5), "NPC SPRITE_BASE_SCALE is half size")
-	assert_true(Farm.farm_core_camera_limits() == Rect2i(0, -256, 1792, 1536 + Farm.HUD_BOTTOM_CAMERA_MARGIN), "Farm core camera limits reach 4 rows north of the wall and lower the bottom by the HUD margin")
+	assert_true(Farm.farm_core_camera_limits() == Rect2i(0, -256, 1792, 1536 + GameConstants.HUD_BOTTOM_CAMERA_MARGIN), "Farm core camera limits reach 4 rows north of the wall and lower the bottom by the HUD margin")
 	assert_true(Farm.CAMERA_BASE_OFFSET == Vector2(0, -33), "Farm camera base offset is (0, -33)")
 	var screen := Vector2(1280, 720)
 	var limits := Rect2(0, 0, 3200, 2240)
@@ -2794,17 +2794,22 @@ func run_bottom_hud_camera_tests() -> void:
 		is_equal_approx(screen.x, 1280.0 / 0.75) and is_equal_approx(screen.y, 960.0),
 		"Game viewport 1280x720 at zoom 0.75 is a 1706.67x960 world view"
 	)
-	assert_true(Farm.HUD_BOTTOM_CAMERA_MARGIN == 176, "HUD bottom camera margin is 176 world px")
+	assert_true(GameConstants.HUD_BOTTOM_CAMERA_MARGIN == 176, "HUD bottom camera margin is 176 world px")
 	var farm_limits := Rect2(Farm.farm_core_camera_limits())
 	assert_true(
-		is_equal_approx(farm_limits.end.y, 1280.0 + float(Farm.HUD_BOTTOM_CAMERA_MARGIN)),
+		is_equal_approx(farm_limits.end.y, 1280.0 + float(GameConstants.HUD_BOTTOM_CAMERA_MARGIN)),
 		"Farm limit_bottom is 1280 plus the HUD margin"
 	)
 	_assert_bottom_row_above_hud("Farm", Vector2(896, 1184), farm_limits, screen, zoom, hud_top, base)
-	var beach_bottom := 200.0 + float(Farm.HUD_BOTTOM_CAMERA_MARGIN)
-	var beach_limits := Rect2(-980, -760, 1984, beach_bottom - (-760.0))
-	assert_true(is_equal_approx(beach_limits.end.y, beach_bottom), "Beach limit_bottom is 200 plus the HUD margin")
-	_assert_bottom_row_above_hud("Beach", Vector2(300, 40), beach_limits, screen, zoom, hud_top, base)
+	var beach_map := (load("res://src/world/maps/content/BeachMap.tscn") as PackedScene).instantiate() as EditableMap2D
+	var beach_camera := Camera2D.new()
+	beach_map.apply_camera_limits(beach_camera)
+	beach_camera.limit_bottom += GameConstants.HUD_BOTTOM_CAMERA_MARGIN
+	assert_true(beach_camera.limit_bottom == 376, "Beach limit_bottom is 376")
+	var beach_limits := Farm.camera_limit_rect(beach_camera)
+	_assert_bottom_row_above_hud("Beach", Vector2(300, 168), beach_limits, screen, zoom, hud_top, base)
+	beach_camera.free()
+	beach_map.free()
 	print("  Bottom HUD camera: All tests completed")
 
 
