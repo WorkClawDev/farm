@@ -40,16 +40,16 @@
   - `ResourceLoader.exists` 为假则 `return null`（保持这个行为）
   - `DISPLAY_SCALE = 0.5`（2px 密度），`Sprite2D.centered=true`，`sprite.position = Vector2(0, -display_h * 0.5)`（根在脚底）
   - `StaticBody2D`：`collision_layer=1`，`collision_mask=0`，`y_sort_enabled=true`
-  - `CircleShape2D` 现有默认半径是 bush=10、tree=14、其他=12（仅供参考，**本单 9 个道具不得沿用默认，须显式传 radius=8.0**）；`collision.position = Vector2(0, -4)`
+  - `CircleShape2D` 现有默认半径是 bush=10、tree=14、其他=12（仅供参考，**6 个灌木/蕨 radius=0.0（PrivateDecor.spawn 传 0 时不加碰撞），3 块石头 radius=8.0；SOUTH_EDGE_PROP_CELLS 的不能铺路/锄地拦截不变**）；`collision.position = Vector2(0, -4)`
 
 **本单改动：**
 
 1. 给 `PrivateDecor.spawn` 增加可选参数 `radius: float = -1.0`。`radius >= 0` 时用传入值；否则仍用上面默认。不要改已有房子边灌木/石头的半径。
-2. 在 `FarmMapDecor.gd` 新增 `SOUTH_EDGE_PLACEMENTS`（路径相对私有根目录），在 `_ready()` 里逐条 `PrivateDecor.spawn(..., radius=8.0)`。不要把这些路径写进 `EDGE_PLACEMENTS`（那组是主仓 Kenney 保底）。
+2. 在 `FarmMapDecor.gd` 新增 `SOUTH_EDGE_PLACEMENTS`（路径相对私有根目录），在 `_ready()` 里逐条 `PrivateDecor.spawn`：6 个灌木/蕨 radius=0.0（PrivateDecor.spawn 传 0 时不加碰撞），3 块石头 radius=8.0；SOUTH_EDGE_PROP_CELLS 的不能铺路/锄地拦截不变。不要把这些路径写进 `EDGE_PLACEMENTS`（那组是主仓 Kenney 保底）。
 3. 子模块缺失时：这 9 个点全部 skip，**阴影层仍在**，场景不报错、可进农场。不必做 Kenney 替身（可选项，非本单范围）。
 4. 不要改已有 `PLACEMENTS` / `EDGE_PLACEMENTS` 坐标。
 
-约束：任意两件道具脚点至少隔 **2 个可行走格**（中心距 ≥ 192px；中间空出两格）。碰撞半径一律 **8px**（缩放后的世界单位）。玩家脚框是 `RectangleShape2D(24, 16)`，加上唇线 12px，这个间距不会把人卡在南沿。脚点都在第 18 行（y=1152..1215），贴唇线北侧。不要放 `(0,18)` / `(27,18)`。
+约束：任意两件道具脚点至少隔 **2 个可行走格**（中心距 ≥ 192px；中间空出两格）。6 个灌木/蕨 radius=0.0（PrivateDecor.spawn 传 0 时不加碰撞），3 块石头 radius=8.0；SOUTH_EDGE_PROP_CELLS 的不能铺路/锄地拦截不变。玩家脚框是 `RectangleShape2D(24, 16)`，加上唇线 12px，这个间距不会把人卡在南沿。脚点都在第 18 行（y=1152..1215），贴唇线北侧。不要放 `(0,18)` / `(27,18)`。
 
 ### 9 个点（脚点 = 世界像素，格中心 x，y 略有 2–4px 起伏）
 
@@ -57,15 +57,15 @@
 
 | # | kind | 相对路径 | 脚点 | 显示 | 半径 |
 |---|------|----------|------|------|------|
-| 1 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png` | `(160, 1212)` 格 (2,18) | 64×64 | 8 |
-| 2 | rock | `rocks/x4/separately/Rock1_grass_shadow5_x4.png` | `(352, 1214)` 格 (5,18) | 32×32 | 8 |
-| 3 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple2_1_x4.png` | `(544, 1210)` 格 (8,18) | 64×64 | 8 |
-| 4 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple1_3_x4.png` | `(736, 1214)` 格 (11,18) | 32×32 | 8 |
-| 5 | rock | `rocks/x4/separately/Rock1_5_x4.png` | `(928, 1214)` 格 (14,18) | 32×32 | 8 |
-| 6 | bush | `bushes/x4/separately/Assets_texture_shadow/Fern1_2_x4.png` | `(1120, 1212)` 格 (17,18) | 64×64 | 8 |
-| 7 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple2_2_x4.png` | `(1312, 1210)` 格 (20,18) | 64×64 | 8 |
-| 8 | rock | `rocks/x4/separately/Rock1_grass_shadow5_x4.png` | `(1504, 1214)` 格 (23,18) | 32×32 | 8 |
-| 9 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png` | `(1696, 1212)` 格 (26,18) | 64×64 | 8 |
+| 1 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png` | `(160, 1212)` 格 (2,18) | 64×64 | 0.0 |
+| 2 | rock | `rocks/x4/separately/Rock1_grass_shadow5_x4.png` | `(352, 1214)` 格 (5,18) | 32×32 | 8.0 |
+| 3 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple2_1_x4.png` | `(544, 1210)` 格 (8,18) | 64×64 | 0.0 |
+| 4 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple1_3_x4.png` | `(736, 1214)` 格 (11,18) | 32×32 | 0.0 |
+| 5 | rock | `rocks/x4/separately/Rock1_5_x4.png` | `(928, 1214)` 格 (14,18) | 32×32 | 8.0 |
+| 6 | bush | `bushes/x4/separately/Assets_texture_shadow/Fern1_2_x4.png` | `(1120, 1212)` 格 (17,18) | 64×64 | 0.0 |
+| 7 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple2_2_x4.png` | `(1312, 1210)` 格 (20,18) | 64×64 | 0.0 |
+| 8 | rock | `rocks/x4/separately/Rock1_grass_shadow5_x4.png` | `(1504, 1214)` 格 (23,18) | 32×32 | 8.0 |
+| 9 | bush | `bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png` | `(1696, 1212)` 格 (26,18) | 64×64 | 0.0 |
 
 相邻脚点 x 差均为 192。许可：CraftPix Freebie（灌木包 / 石块包），只走私有子模块，禁止把 PNG 拷进主仓。
 
@@ -73,7 +73,7 @@
 
 - 阴影只出现在 `(1..26, 18)`，`(0,18)` / `(27,18)` 以及第 19 行没有阴影瓦。
 - `Cliffs` 层 row 18–22 与改前一致（可用格子集合或 atlas 对照；row 19 仍是 `lip_n`/`lip_n_b` 交错，row 20–22 仍是 `grass_high` `(4,2)`）。
-- 9 个脚点两两 x 差 ≥ 192；半径为 8。
+- 9 个脚点两两 x 差 ≥ 192；6 个灌木/蕨 radius=0.0（PrivateDecor.spawn 传 0 时不加碰撞），3 块石头 radius=8.0；SOUTH_EDGE_PROP_CELLS 的不能铺路/锄地拦截不变。
 - `PrivateDecor.spawn` 对不存在的路径返回 `null`，不抛错。
 
 ## 5. 提交范围（本地 commit，等 Codex APPROVE + 游戏测试 PASS）
