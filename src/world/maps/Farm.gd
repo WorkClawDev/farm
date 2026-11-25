@@ -994,10 +994,13 @@ static func _path_atlas_tile_map() -> Dictionary:
 	return _path_atlas_tiles
 
 
+## Ramp-foot road cells. (23,3) is the ramp, so (23,4) takes PATH_BIT_N and the dirt joins the ramp with no grass gap.
+const PATH_RAMP_FOOT_CELLS: Array[Vector2i] = [Vector2i(23, 4)]
+
 ## 按四邻 is_path_cell 和图集角规则选 region。纹理仍是 dirt_path_atlas_alpha.png。
 func _pick_path_tile(world_cell: Vector2i) -> Rect2:
 	var mask := 0
-	if is_path_cell(world_cell + Vector2i(0, -1)):
+	if is_path_cell(world_cell + Vector2i(0, -1)) or PATH_RAMP_FOOT_CELLS.has(world_cell):
 		mask |= PATH_BIT_N
 	if is_path_cell(world_cell + Vector2i(1, 0)):
 		mask |= PATH_BIT_E

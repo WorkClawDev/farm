@@ -27,6 +27,7 @@ func setup(style: String) -> void:
 
 
 func _build_farm() -> void:
+	# Not used for the farm. Real farm boundaries are FarmMap.tscn Collision/*Boundary nodes plus the Cliffs layer.
 	# The authored farm map is 30 x 20 native 64px tiles.
 	_add_world_bounds(Rect2(0, 0, 1920, 1280))
 	_add_rect("FarmSignpost", Rect2(704, 144, 32, 32))

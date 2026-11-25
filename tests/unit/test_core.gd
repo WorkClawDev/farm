@@ -3743,30 +3743,53 @@ func run_cliff_north_wall_tests() -> void:
 		"Walking north from (841, 358) stops at y 120..140 (stop %.1f)" % stop_y
 	)
 	assert_true(stop_y >= 110.0, "Walking north from (841, 358) stops at y>=110 (stop %.1f)" % stop_y)
+	var cliff_td_242 := cliffs.get_cell_tile_data(Vector2i(24, 2))
+	var cliff_td_243 := cliffs.get_cell_tile_data(Vector2i(24, 3))
 	assert_true(
-		cliffs.get_cell_atlas_coords(Vector2i(23, 2)) == Vector2i(3, 4),
-		"Cliff (23,2) atlas is ramp_s_top_l"
+		cliffs.get_cell_atlas_coords(Vector2i(23, 2)) == Vector2i(7, 4),
+		"Cliff (23,2) atlas is ramp_s_top"
 	)
 	assert_true(
-		cliffs.get_cell_atlas_coords(Vector2i(24, 2)) == Vector2i(4, 4),
-		"Cliff (24,2) atlas is ramp_s_top_r"
+		cliffs.get_cell_atlas_coords(Vector2i(23, 3)) == Vector2i(8, 4),
+		"Cliff (23,3) atlas is ramp_s_bot"
 	)
 	assert_true(
-		cliffs.get_cell_atlas_coords(Vector2i(23, 3)) == Vector2i(5, 4),
-		"Cliff (23,3) atlas is ramp_s_bot_l"
+		cliffs.get_cell_atlas_coords(Vector2i(24, 2)) == Vector2i(2, 0) and cliff_td_242 != null and cliff_td_242.get_collision_polygons_count(0) > 0,
+		"Cliff (24,2) atlas is cliff_face_s_top_c and has collision"
 	)
 	assert_true(
-		cliffs.get_cell_atlas_coords(Vector2i(24, 3)) == Vector2i(6, 4),
-		"Cliff (24,3) atlas is ramp_s_bot_r"
+		cliffs.get_cell_atlas_coords(Vector2i(24, 3)) == Vector2i(6, 0) and cliff_td_243 != null and cliff_td_243.get_collision_polygons_count(0) > 0,
+		"Cliff (24,3) atlas is cliff_face_s_bot_c and has collision"
 	)
+	var edge_1 := cliffs.get_cell_atlas_coords(Vector2i(1, 19))
+	var edge_26 := cliffs.get_cell_atlas_coords(Vector2i(26, 19))
+	assert_true(
+		edge_1 == Vector2i(0, 2) and edge_26 == Vector2i(1, 2),
+		"Row 19 col 1 and col 26 are back lip (cliff_lip_n / _b)"
+	)
+	var ramp_farm := Farm.new()
+	var ramp_foot := Vector2i(23, 4)
+	var ramp_foot_tile: Rect2 = ramp_farm._pick_path_tile(ramp_foot)
+	assert_true(
+		ramp_foot_tile == Farm.path_region_for_mask(Farm.PATH_BIT_N | Farm.PATH_BIT_S, ramp_foot, 0),
+		"road (23,4) mask includes N (got %s)" % ramp_foot_tile
+	)
+	ramp_farm.free()
 	var side_22: Vector2i = cliffs.get_cell_atlas_coords(Vector2i(22, 2))
 	var side_25: Vector2i = cliffs.get_cell_atlas_coords(Vector2i(25, 2))
 	assert_true(
 		side_22 != Vector2i(3, 4) and side_22 != Vector2i(4, 4) and side_22 != Vector2i(5, 4) and side_22 != Vector2i(6, 4) and side_25 != Vector2i(3, 4) and side_25 != Vector2i(4, 4) and side_25 != Vector2i(5, 4) and side_25 != Vector2i(6, 4),
 		"(22,2) and (25,2) are not ramp tiles (got %s %s)" % [side_22, side_25]
 	)
-	# Foot is 24px wide, so the origin stops ~14px inside the 88px gap (cheeks at x1492 and x1580).
-	player.global_position = Vector2(1536, 288)
+	# 1-wide ramp on cell 23. Cheeks are local x 0..12 and 52..64 (world 1472..1484 and 1524..1536).
+	# Foot box is 24px wide (half-width 12) at the shape origin, so the stop sits half a foot inside each cheek.
+	var foot_node := player.get_node("CollisionShape2D") as CollisionShape2D
+	var foot_rect := foot_node.shape as RectangleShape2D
+	var half_w := foot_rect.size.x * 0.5
+	var cell23_x := 23.0 * 64.0
+	var west_expect := cell23_x + 12.0 + half_w
+	var east_expect := cell23_x + 52.0 - half_w
+	player.global_position = Vector2(1504, 288)
 	player.force_update_transform()
 	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
 	var ramp_north := player.move_and_collide(Vector2(0, -400))
@@ -3774,9 +3797,9 @@ func run_cliff_north_wall_tests() -> void:
 	var north_hit := "none" if ramp_north == null or ramp_north.get_collider() == null else str(ramp_north.get_collider().name)
 	assert_true(
 		north_pos.y <= 110.0,
-		"Walking north on ramp x=1536 from y=288 reaches terrace y<=110 (stop %.1f, %.1f hit %s)" % [north_pos.x, north_pos.y, north_hit]
+		"Walking north on ramp x=1504 from y=288 reaches terrace y<=110 (stop %.1f, %.1f hit %s)" % [north_pos.x, north_pos.y, north_hit]
 	)
-	player.global_position = Vector2(1536, 96)
+	player.global_position = Vector2(1504, 96)
 	player.force_update_transform()
 	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
 	var ramp_south := player.move_and_collide(Vector2(0, 400))
@@ -3784,25 +3807,25 @@ func run_cliff_north_wall_tests() -> void:
 	var south_hit := "none" if ramp_south == null or ramp_south.get_collider() == null else str(ramp_south.get_collider().name)
 	assert_true(
 		south_pos.y >= 280.0,
-		"Walking south from terrace (1536, 96) reaches y>=280 (stop %.1f, %.1f hit %s)" % [south_pos.x, south_pos.y, south_hit]
+		"Walking south from terrace (1504, 96) reaches y>=280 (stop %.1f, %.1f hit %s)" % [south_pos.x, south_pos.y, south_hit]
 	)
-	player.global_position = Vector2(1536, 192)
+	player.global_position = Vector2(1504, 192)
 	player.force_update_transform()
 	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
 	var ramp_west := player.move_and_collide(Vector2(-400, 0))
 	var west_pos := player.global_position
 	assert_true(
-		ramp_west != null and ramp_west.get_collider() == cliffs and west_pos.x >= 1496.0 and west_pos.x <= 1516.0,
-		"Walking west from ramp middle (1536, 192) stops on the left cheek x 1496..1516 (stop %.1f, %.1f)" % [west_pos.x, west_pos.y]
+		ramp_west != null and ramp_west.get_collider() == cliffs and absf(west_pos.x - west_expect) <= 10.0,
+		"Walking west from ramp middle (1504, 192) stops on the left cheek %.1f+/-10 (stop %.1f, %.1f)" % [west_expect, west_pos.x, west_pos.y]
 	)
-	player.global_position = Vector2(1536, 192)
+	player.global_position = Vector2(1504, 192)
 	player.force_update_transform()
 	PhysicsServer2D.body_set_state(player.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, player.global_transform)
 	var ramp_east := player.move_and_collide(Vector2(400, 0))
 	var east_pos := player.global_position
 	assert_true(
-		ramp_east != null and ramp_east.get_collider() == cliffs and east_pos.x >= 1556.0 and east_pos.x <= 1576.0,
-		"Walking east from ramp middle (1536, 192) stops on the right cheek x 1556..1576 (stop %.1f, %.1f)" % [east_pos.x, east_pos.y]
+		ramp_east != null and ramp_east.get_collider() == cliffs and absf(east_pos.x - east_expect) <= 10.0,
+		"Walking east from ramp middle (1504, 192) stops on the right cheek %.1f+/-10 (stop %.1f, %.1f)" % [east_expect, east_pos.x, east_pos.y]
 	)
 	player.global_position = Vector2(1700, 700)
 	player.force_update_transform()
