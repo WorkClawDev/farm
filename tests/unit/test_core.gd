@@ -54,6 +54,7 @@ func _ready() -> void:
 	run_dirt_path_mask_tests()
 	run_map_road_tests()
 	run_cliff_north_wall_tests()
+	run_south_edge_c_tests()
 	run_animal_scale_tests()
 	
 	print("==================================================")
@@ -3920,6 +3921,154 @@ func run_cliff_north_wall_tests() -> void:
 	)
 	map.free()
 	print("  Cliff north wall: All tests completed")
+
+
+func run_south_edge_c_tests() -> void:
+	print("\n[South Edge C]")
+	var decor_script = load("res://src/world/objects/FarmMapDecor.gd")
+	var placements: Array = decor_script.SOUTH_EDGE_PLACEMENTS
+	var expected: Array = [
+		["bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png", Vector2(160, 1212), "bush", Vector2i(2, 18)],
+		["rocks/x4/separately/Rock1_grass_shadow5_x4.png", Vector2(352, 1214), "rock", Vector2i(5, 18)],
+		["bushes/x4/separately/Assets_texture_shadow/Bush_simple2_1_x4.png", Vector2(544, 1210), "bush", Vector2i(8, 18)],
+		["bushes/x4/separately/Assets_texture_shadow/Bush_simple1_3_x4.png", Vector2(736, 1214), "bush", Vector2i(11, 18)],
+		["rocks/x4/separately/Rock1_5_x4.png", Vector2(928, 1214), "rock", Vector2i(14, 18)],
+		["bushes/x4/separately/Assets_texture_shadow/Fern1_2_x4.png", Vector2(1120, 1212), "bush", Vector2i(17, 18)],
+		["bushes/x4/separately/Assets_texture_shadow/Bush_simple2_2_x4.png", Vector2(1312, 1210), "bush", Vector2i(20, 18)],
+		["rocks/x4/separately/Rock1_grass_shadow5_x4.png", Vector2(1504, 1214), "rock", Vector2i(23, 18)],
+		["bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png", Vector2(1696, 1212), "bush", Vector2i(26, 18)],
+	]
+	assert_true(placements.size() == 9, "SOUTH_EDGE_PLACEMENTS has 9 entries")
+	var prop_cells: Array[Vector2i] = []
+	var prev_x := -10000.0
+	var prev_cell_x := -100
+	for i in expected.size():
+		if i >= placements.size():
+			break
+		var entry: Dictionary = placements[i]
+		var want: Array = expected[i]
+		var pos: Vector2 = entry["pos"]
+		var prop_cell := Vector2i(int(pos.x / 64.0), int(pos.y / 64.0))
+		prop_cells.append(prop_cell)
+		assert_true(str(entry["path"]) == str(want[0]), "south edge path %d" % i)
+		assert_true(pos == want[1], "south edge feet %d are %s" % [i, pos])
+		assert_true(str(entry["kind"]) == str(want[2]), "south edge kind %d" % i)
+		assert_true(prop_cell == want[3], "south edge cell %d is %s" % [i, prop_cell])
+		assert_true(pos.y >= 1210.0 and pos.y <= 1214.0, "south edge feet y stays on row 18")
+		assert_true(prop_cell.y == 18 and prop_cell.x != 0 and prop_cell.x != 27, "south edge prop is not a corner cell")
+		if i > 0:
+			assert_true(pos.x - prev_x >= 192.0, "neighbouring south edge feet are at least 192px apart")
+			assert_true(prop_cell.x - prev_cell_x - 1 >= 2, "neighbouring south edge props leave a walkable gap of at least 2 cells")
+		prev_x = pos.x
+		prev_cell_x = prop_cell.x
+	for a in expected.size():
+		for b in range(a + 1, expected.size()):
+			if a < placements.size() and b < placements.size():
+				var pa: Vector2 = placements[a]["pos"]
+				var pb: Vector2 = placements[b]["pos"]
+				assert_true(absf(pa.x - pb.x) >= 192.0, "pairwise south edge x gap is at least 192")
+	var decor_src := FileAccess.get_file_as_string("res://src/world/objects/FarmMapDecor.gd")
+	assert_true(decor_src.find("8.0") != -1, "FarmMapDecor passes radius 8.0")
+	var holder := Node2D.new()
+	var missing := PrivateDecor.spawn(holder, "no/such/south_edge_c.png", Vector2(3, 4), "bush", 8.0)
+	assert_true(missing == null and holder.get_child_count() == 0, "PrivateDecor.spawn returns null for a missing path")
+	holder.free()
+	var packed_map = load("res://src/world/maps/content/FarmMap.tscn")
+	var map = packed_map.instantiate()
+	add_child(map)
+	var shadow := map.get_node_or_null("SouthEdgeShadow") as TileMapLayer
+	var cliffs := map.get_node_or_null("Cliffs") as TileMapLayer
+	var overlay := map.get_node_or_null("TerrainOverlay") as TileMapLayer
+	assert_true(shadow != null, "SouthEdgeShadow layer exists")
+	assert_true(
+		shadow != null and overlay != null and cliffs != null and overlay.get_index() < shadow.get_index() and shadow.get_index() < cliffs.get_index(),
+		"SouthEdgeShadow sits after TerrainOverlay and before Cliffs"
+	)
+	if shadow == null or cliffs == null:
+		map.free()
+		print("  South edge C: aborted")
+		return
+	assert_true(shadow.z_index == 1 and not shadow.y_sort_enabled, "SouthEdgeShadow z_index is 1 and does not y-sort")
+	assert_true(shadow.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "SouthEdgeShadow filters nearest")
+	assert_true(shadow.tile_set != null and shadow.tile_set.get_physics_layers_count() == 0, "SouthEdgeShadow tileset has no physics")
+	var used := shadow.get_used_cells()
+	assert_true(used.size() == 26, "SouthEdgeShadow paints 26 cells")
+	var shadow_bad := 0
+	for used_cell in used:
+		if used_cell.y != 18 or used_cell.x < 1 or used_cell.x > 26:
+			shadow_bad += 1
+		elif shadow.get_cell_atlas_coords(used_cell) != Vector2i(0, 0):
+			shadow_bad += 1
+	assert_true(shadow_bad == 0, "SouthEdgeShadow cells are (1..26, 18) atlas (0, 0)")
+	assert_true(shadow.get_cell_source_id(Vector2i(0, 18)) == -1, "SouthEdgeShadow leaves (0, 18) empty")
+	assert_true(shadow.get_cell_source_id(Vector2i(27, 18)) == -1, "SouthEdgeShadow leaves (27, 18) empty")
+	var row19_shadow := 0
+	for sx in range(0, 50):
+		if shadow.get_cell_source_id(Vector2i(sx, 19)) != -1:
+			row19_shadow += 1
+	assert_true(row19_shadow == 0, "SouthEdgeShadow does not paint row 19")
+	for px in range(1, 27):
+		assert_true(shadow.get_cell_source_id(Vector2i(px, 18)) != -1, "SouthEdgeShadow paints (%d, 18)" % px)
+	assert_true(cliffs.get_cell_atlas_coords(Vector2i(0, 18)) == Vector2i(9, 1), "Cliffs (0, 18) stays inner_sw")
+	assert_true(cliffs.get_cell_atlas_coords(Vector2i(27, 18)) == Vector2i(8, 1), "Cliffs (27, 18) stays inner_se")
+	var row18_mid := 0
+	for mx in range(1, 27):
+		if cliffs.get_cell_source_id(Vector2i(mx, 18)) != -1:
+			row18_mid += 1
+	assert_true(row18_mid == 0, "Cliffs row 18 cols 1..26 stay empty")
+	var row18_grass := 0
+	for gx in range(28, 50):
+		if cliffs.get_cell_atlas_coords(Vector2i(gx, 18)) != Vector2i(4, 2):
+			row18_grass += 1
+	assert_true(row18_grass == 0, "Cliffs row 18 cols 28..49 stay grass_high (4, 2)")
+	var lip_bad := 0
+	for lx in range(0, 28):
+		var lip := Vector2i(1, 2)
+		if lx % 2 == 1:
+			lip = Vector2i(0, 2)
+		if cliffs.get_cell_atlas_coords(Vector2i(lx, 19)) != lip:
+			lip_bad += 1
+	assert_true(lip_bad == 0, "Cliffs row 19 cols 0..27 stay lip_n / lip_n_b")
+	var high_bad := 0
+	for hy in range(20, 23):
+		for hx in range(-2, 50):
+			if cliffs.get_cell_atlas_coords(Vector2i(hx, hy)) != Vector2i(4, 2):
+				high_bad += 1
+	assert_true(high_bad == 0, "Cliffs rows 20-22 stay grass_high (4, 2)")
+	var decor: Node = map.get_node_or_null("Decoration/Decor")
+	assert_true(decor != null, "FarmMap Decor node exists")
+	if decor != null:
+		for n in expected.size():
+			var want_e: Array = expected[n]
+			var feet: Vector2 = want_e[1]
+			var body: Node = decor.get_node_or_null("%s_%d_%d" % [str(want_e[2]), int(feet.x), int(feet.y)])
+			var tex_ok := ResourceLoader.exists(PrivateDecor.PRIVATE_ROOT + str(want_e[0]))
+			if tex_ok:
+				var radius := -1.0
+				if body != null:
+					for child in body.get_children():
+						if child is CollisionShape2D:
+							var shape := (child as CollisionShape2D).shape as CircleShape2D
+							if shape != null:
+								radius = shape.radius
+				assert_true(body != null and absf(radius - 8.0) < 0.01, "south prop %d spawns with radius 8" % n)
+			else:
+				assert_true(body == null, "missing private root skips south prop %d" % n)
+	var snapshot: Dictionary = FarmState.get_save_state()
+	var farm := Farm.new()
+	farm._setup_player_paths()
+	for place_cell in prop_cells:
+		var center := Vector2(place_cell.x * 64 + 32, place_cell.y * 64 + 32)
+		assert_true(farm.get_standing_plot_coord(center) == Vector2i(-1, -1), "row 18 cell %s is outside the till grid" % place_cell)
+		assert_true(farm.get_facing_plot_coord(center, Vector2(0, -1)) == Vector2i(-1, -1), "facing north from %s does not enter the field" % place_cell)
+		assert_true(not FarmState.till(place_cell), "FarmState.till refuses world cell %s" % place_cell)
+		assert_true(not FarmState.plant(place_cell, "turnip_seeds"), "FarmState.plant refuses world cell %s" % place_cell)
+		assert_true(not farm.try_place_path(place_cell), "try_place_path refuses south prop cell %s" % place_cell)
+		assert_true(Farm.SOUTH_EDGE_PROP_CELLS.has(place_cell), "SOUTH_EDGE_PROP_CELLS includes %s" % place_cell)
+	farm.free()
+	FarmState.load_save_state(snapshot)
+	map.free()
+	print("  South edge C: All tests completed")
 
 
 func run_animal_scale_tests() -> void:

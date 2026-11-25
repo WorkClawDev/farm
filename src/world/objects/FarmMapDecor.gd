@@ -38,7 +38,18 @@ const EDGE_PLACEMENTS: Array[Dictionary] = [
 	{"tex": TEX_EDGE_BUSH, "pos": Vector2(540, 700), "kind": "bush"},
 	{"tex": TEX_EDGE_ROCK, "pos": Vector2(1200, 300), "kind": "rock"},
 ]
-
+## South lip props. Private submodule only; skipped when the texture root is missing.
+const SOUTH_EDGE_PLACEMENTS: Array[Dictionary] = [
+	{"path": "bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png", "pos": Vector2(160, 1212), "kind": "bush"},
+	{"path": "rocks/x4/separately/Rock1_grass_shadow5_x4.png", "pos": Vector2(352, 1214), "kind": "rock"},
+	{"path": "bushes/x4/separately/Assets_texture_shadow/Bush_simple2_1_x4.png", "pos": Vector2(544, 1210), "kind": "bush"},
+	{"path": "bushes/x4/separately/Assets_texture_shadow/Bush_simple1_3_x4.png", "pos": Vector2(736, 1214), "kind": "bush"},
+	{"path": "rocks/x4/separately/Rock1_5_x4.png", "pos": Vector2(928, 1214), "kind": "rock"},
+	{"path": "bushes/x4/separately/Assets_texture_shadow/Fern1_2_x4.png", "pos": Vector2(1120, 1212), "kind": "bush"},
+	{"path": "bushes/x4/separately/Assets_texture_shadow/Bush_simple2_2_x4.png", "pos": Vector2(1312, 1210), "kind": "bush"},
+	{"path": "rocks/x4/separately/Rock1_grass_shadow5_x4.png", "pos": Vector2(1504, 1214), "kind": "rock"},
+	{"path": "bushes/x4/separately/Assets_texture_shadow/Bush_simple1_2_x4.png", "pos": Vector2(1696, 1212), "kind": "bush"},
+]
 
 func _ready() -> void:
 	y_sort_enabled = true
@@ -53,7 +64,18 @@ func _ready() -> void:
 		if node != null:
 			placed += 1
 	var edge := _place_edge_decor()
-	print("[FarmMapDecor] opening decor %d (private %d/%d, edge %d)" % [placed + edge, placed, PLACEMENTS.size(), edge])
+	var south := 0
+	for entry in SOUTH_EDGE_PLACEMENTS:
+		var south_node := PrivateDecorScript.spawn(
+			self,
+			str(entry["path"]),
+			entry["pos"] as Vector2,
+			str(entry.get("kind", "decor")),
+			8.0
+		)
+		if south_node != null:
+			south += 1
+	print("[FarmMapDecor] opening decor %d (private %d/%d, edge %d, south %d)" % [placed + edge + south, placed, PLACEMENTS.size(), edge, south])
 
 
 func _place_edge_decor() -> int:

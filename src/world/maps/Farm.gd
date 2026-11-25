@@ -800,6 +800,18 @@ const MAP_ROADS: Array[Vector2i] = [
 	Vector2i(21, 9), Vector2i(22, 9),
 ]
 
+const SOUTH_EDGE_PROP_CELLS: Array[Vector2i] = [
+	Vector2i(2, 18),
+	Vector2i(5, 18),
+	Vector2i(8, 18),
+	Vector2i(11, 18),
+	Vector2i(14, 18),
+	Vector2i(17, 18),
+	Vector2i(20, 18),
+	Vector2i(23, 18),
+	Vector2i(26, 18),
+]
+
 static var _path_atlas_tiles: Dictionary = {}
 func _setup_player_paths() -> void:
 	_path_layer = Node2D.new()
@@ -863,6 +875,8 @@ func try_remove_path(world_cell: Vector2i) -> bool:
 
 ## 空字符串 = 能铺。
 func _path_block_reason(world_cell: Vector2i) -> String:
+	if SOUTH_EDGE_PROP_CELLS.has(world_cell):
+		return "这里有东西挡着，不能铺路"
 	if is_map_road(world_cell) or FarmState.has_player_path(world_cell):
 		return "这里已经铺了路"
 	var rect := _path_cell_rect(world_cell)

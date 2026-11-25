@@ -26,6 +26,7 @@
 [ext_resource type="TileSet" path="res://assets/tiles/cliff_tileset.tres" id="24_cliff"]
 [ext_resource type="Texture2D" path="res://assets/tiles/kenney/decor/bush_64.png" id="25_bush"]
 [ext_resource type="Texture2D" path="res://assets/sprites/items/ninja_adventure/stone.png" id="26_stone"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/south_lip_shadow.png" id="27_slip"]
 
 [sub_resource type="Resource" id="Resource_57dp0"]
 script = ExtResource("21_3stn6")
@@ -50,6 +51,17 @@ size = Vector2(32, 32)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_stop"]
 size = Vector2(64, 64)
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_slip"]
+texture = ExtResource("27_slip")
+texture_region_size = Vector2i(64, 64)
+margins = Vector2i(0, 0)
+separation = Vector2i(0, 0)
+0:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_slip"]
+tile_size = Vector2i(64, 64)
+sources/0 = SubResource("TileSetAtlasSource_slip")
+
 [node name="FarmMap" type="Node2D" unique_id=767086109]
 script = ExtResource("1_25i0t")
 map_id = &"farm_main"
@@ -70,6 +82,13 @@ tile_map_data = PackedByteArray("AAAOAAIA//////////8FAAMA//////////8OAAMA///////
 tile_set = ExtResource("3_d0mrp")
 script = ExtResource("4_m5e23")
 layer_id = &"terrain_overlay"
+
+[node name="SouthEdgeShadow" type="TileMapLayer" parent="."]
+z_index = 1
+y_sort_enabled = false
+texture_filter = 1
+tile_map_data = PackedByteArray("AAABABIAAAAAAAAAAAACABIAAAAAAAAAAAADABIAAAAAAAAAAAAEABIAAAAAAAAAAAAFABIAAAAAAAAAAAAGABIAAAAAAAAAAAAHABIAAAAAAAAAAAAIABIAAAAAAAAAAAAJABIAAAAAAAAAAAAKABIAAAAAAAAAAAALABIAAAAAAAAAAAAMABIAAAAAAAAAAAANABIAAAAAAAAAAAAOABIAAAAAAAAAAAAPABIAAAAAAAAAAAAQABIAAAAAAAAAAAARABIAAAAAAAAAAAASABIAAAAAAAAAAAATABIAAAAAAAAAAAAUABIAAAAAAAAAAAAVABIAAAAAAAAAAAAWABIAAAAAAAAAAAAXABIAAAAAAAAAAAAYABIAAAAAAAAAAAAZABIAAAAAAAAAAAAaABIAAAAAAAAAAAA=")
+tile_set = SubResource("TileSet_slip")
 
 [node name="Cliffs" type="TileMapLayer" parent="."]
 z_index = 1
