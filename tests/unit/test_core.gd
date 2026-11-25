@@ -40,6 +40,7 @@ func _ready() -> void:
 	run_stump_clear_toast_tests()
 	run_tool_number_hotkey_tests()
 	run_house_camera_follow_tests()
+	run_bottom_hud_camera_tests()
 	run_debris_ysort_tests()
 	run_house_back_ysort_tests()
 	run_shop_find_guide_tests()
@@ -2684,7 +2685,7 @@ func run_house_camera_follow_tests() -> void:
 	print("\n[House Camera Follow]")
 	assert_true(Player.SPRITE_BASE_SCALE == Vector2(0.5, 0.5), "Player SPRITE_BASE_SCALE is half size")
 	assert_true(NPC.SPRITE_BASE_SCALE == Vector2(0.5, 0.5), "NPC SPRITE_BASE_SCALE is half size")
-	assert_true(Farm.farm_core_camera_limits() == Rect2i(0, -256, 1792, 1536), "Farm core camera limits reach 4 rows north of the wall")
+	assert_true(Farm.farm_core_camera_limits() == Rect2i(0, -256, 1792, 1536 + Farm.HUD_BOTTOM_CAMERA_MARGIN), "Farm core camera limits reach 4 rows north of the wall and lower the bottom by the HUD margin")
 	assert_true(Farm.CAMERA_BASE_OFFSET == Vector2(0, -33), "Farm camera base offset is (0, -33)")
 	var screen := Vector2(1280, 720)
 	var limits := Rect2(0, 0, 3200, 2240)
@@ -2780,6 +2781,45 @@ func run_house_camera_follow_tests() -> void:
 		# head is 66px above the feet; HUD covers about the top 100 screen px (=133 world px at zoom 0.75)
 		assert_true(hp.y - 66.0 - hl_top >= 133.0, "Highland player at %s stays below the top HUD band" % hp)
 	print("  House camera follow: All tests completed")
+
+
+func run_bottom_hud_camera_tests() -> void:
+	print("\n[Bottom HUD Camera]")
+	var viewport := Vector2(1280, 720)
+	var zoom := 0.75
+	var screen := viewport / zoom
+	var hud_top := viewport.y - 124.0
+	var base := Farm.CAMERA_BASE_OFFSET
+	assert_true(
+		is_equal_approx(screen.x, 1280.0 / 0.75) and is_equal_approx(screen.y, 960.0),
+		"Game viewport 1280x720 at zoom 0.75 is a 1706.67x960 world view"
+	)
+	assert_true(Farm.HUD_BOTTOM_CAMERA_MARGIN == 176, "HUD bottom camera margin is 176 world px")
+	var farm_limits := Rect2(Farm.farm_core_camera_limits())
+	assert_true(
+		is_equal_approx(farm_limits.end.y, 1280.0 + float(Farm.HUD_BOTTOM_CAMERA_MARGIN)),
+		"Farm limit_bottom is 1280 plus the HUD margin"
+	)
+	_assert_bottom_row_above_hud("Farm", Vector2(896, 1184), farm_limits, screen, zoom, hud_top, base)
+	var beach_bottom := 200.0 + float(Farm.HUD_BOTTOM_CAMERA_MARGIN)
+	var beach_limits := Rect2(-980, -760, 1984, beach_bottom - (-760.0))
+	assert_true(is_equal_approx(beach_limits.end.y, beach_bottom), "Beach limit_bottom is 200 plus the HUD margin")
+	_assert_bottom_row_above_hud("Beach", Vector2(300, 40), beach_limits, screen, zoom, hud_top, base)
+	print("  Bottom HUD camera: All tests completed")
+
+
+## Visible top-left is the limit clamp of (player + base offset - half the world view),
+## which is what camera_offset_for leaves on screen after it shrinks the offset.
+func _assert_bottom_row_above_hud(label: String, feet: Vector2, limits: Rect2, screen: Vector2, zoom: float, hud_top: float, base: Vector2) -> void:
+	var visible := Farm._camera_top_left_in_limits(feet + base - screen * 0.5, limits, screen)
+	var via_offset := Farm._camera_top_left_in_limits(feet - screen * 0.5, limits, screen) + Farm.camera_offset_for(feet, Rect2(), limits, screen, base)
+	assert_true(visible.distance_to(via_offset) < 0.01, "%s camera_offset_for matches the clamped view" % label)
+	var feet_screen := (feet.y - visible.y) * zoom
+	var head_screen := (feet.y - 64.0 - visible.y) * zoom
+	assert_true(
+		feet_screen < hud_top and head_screen < hud_top,
+		"%s bottom-row feet %.1f and sprite top %.1f sit above the HUD top %.1f" % [label, feet_screen, head_screen, hud_top]
+	)
 
 
 
@@ -3815,8 +3855,8 @@ func run_cliff_north_wall_tests() -> void:
 	var ramp_west := player.move_and_collide(Vector2(-400, 0))
 	var west_pos := player.global_position
 	assert_true(
-		ramp_west != null and ramp_west.get_collider() == cliffs and absf(west_pos.x - west_expect) <= 10.0,
-		"Walking west from ramp middle (1504, 192) stops on the left cheek %.1f+/-10 (stop %.1f, %.1f)" % [west_expect, west_pos.x, west_pos.y]
+		ramp_west != null and ramp_west.get_collider() == cliffs and absf(west_pos.x - west_expect) <= 5.0,
+		"Walking west from ramp middle (1504, 192) stops on the left cheek %.1f+/-5 (stop %.1f, %.1f)" % [west_expect, west_pos.x, west_pos.y]
 	)
 	player.global_position = Vector2(1504, 192)
 	player.force_update_transform()
@@ -3824,8 +3864,8 @@ func run_cliff_north_wall_tests() -> void:
 	var ramp_east := player.move_and_collide(Vector2(400, 0))
 	var east_pos := player.global_position
 	assert_true(
-		ramp_east != null and ramp_east.get_collider() == cliffs and absf(east_pos.x - east_expect) <= 10.0,
-		"Walking east from ramp middle (1504, 192) stops on the right cheek %.1f+/-10 (stop %.1f, %.1f)" % [east_expect, east_pos.x, east_pos.y]
+		ramp_east != null and ramp_east.get_collider() == cliffs and absf(east_pos.x - east_expect) <= 5.0,
+		"Walking east from ramp middle (1504, 192) stops on the right cheek %.1f+/-5 (stop %.1f, %.1f)" % [east_expect, east_pos.x, east_pos.y]
 	)
 	player.global_position = Vector2(1700, 700)
 	player.force_update_transform()

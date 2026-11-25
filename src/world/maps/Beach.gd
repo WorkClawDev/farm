@@ -54,7 +54,10 @@ func _setup_map() -> void:
 			push_error("[BeachMap:%s] %s" % [issue.code, issue.message])
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player:
-		map_root.apply_camera_limits(player.get_node_or_null("Camera2D") as Camera2D)
+		var beach_camera := player.get_node_or_null("Camera2D") as Camera2D
+		map_root.apply_camera_limits(beach_camera)
+		if beach_camera != null:
+			beach_camera.limit_bottom += Farm.HUD_BOTTOM_CAMERA_MARGIN
 	print("[Beach] Authored map loaded: ", map_root.map_id)
 
 func _setup_ui() -> void:
