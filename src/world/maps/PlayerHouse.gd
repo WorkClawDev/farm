@@ -19,10 +19,10 @@ const DOORMAT_TEXTURE := "res://assets/sprites/props/doormat.png"
 const EXIT_MOUTH_PAD := 32.0
 
 const BED_ATLAS_PATH := "res://assets/private/topdown_farm/interior/x4/hero_home/Interior_x4.png"
-## I1 single bed on Interior_x4 (already x4, so the sprite stays at scale 1).
+## Interior_x4 是 4px/像素，显示用 0.5 对齐角色的 2px 密度
 ## Not preloaded: ResourceLoader.exists skips the sprite when the private submodule is absent.
 const BED_REGION := Rect2(268, 64, 92, 156)
-const BED_DISPLAY_SCALE := 1.0
+const BED_DISPLAY_SCALE := 0.5
 const WARDROBE_REGION := Rect2(408, 72, 76, 108) # I2
 const TABLE_REGION := Rect2(528, 232, 104, 128) # I7
 const CHAIR_FACE_RIGHT_REGION := Rect2(548, 636, 44, 100) # I14, faces right
@@ -249,7 +249,7 @@ func _on_sleep_canceled() -> void:
 	print("[PlayerHouse] Sleep canceled")
 
 func _show_upgrade_ui() -> void:
-	if HouseUpgradeSystem:
+	if HouseUpgradeSystem and HouseUpgradeSystem.has_method("open_upgrade_ui"):
 		HouseUpgradeSystem.open_upgrade_ui()
 
 func _apply_house_upgrades() -> void:
@@ -355,9 +355,9 @@ func _setup_bed_sprite() -> void:
 func _setup_extra_furniture(atlas: Texture2D) -> void:
 	var table_feet := _furniture_feet("TablePosition", Vector2(400, 200))
 	_spawn_interior_sprite("TableSprite", TABLE_REGION, table_feet, atlas)
-	# I14 faces right (west of the table). I16 faces left (east). 52 + 22 + 8px gap.
-	_spawn_interior_sprite("ChairWestSprite", CHAIR_FACE_RIGHT_REGION, table_feet + Vector2(-82, 0), atlas)
-	_spawn_interior_sprite("ChairEastSprite", CHAIR_FACE_LEFT_REGION, table_feet + Vector2(82, 0), atlas)
+	# I14 faces right (west of the table). I16 faces left (east). 26 + 11 + 4px gap.
+	_spawn_interior_sprite("ChairWestSprite", CHAIR_FACE_RIGHT_REGION, table_feet + Vector2(-82.0 * BED_DISPLAY_SCALE, 0), atlas)
+	_spawn_interior_sprite("ChairEastSprite", CHAIR_FACE_LEFT_REGION, table_feet + Vector2(82.0 * BED_DISPLAY_SCALE, 0), atlas)
 	_spawn_interior_sprite("WardrobeSprite", WARDROBE_REGION, _furniture_feet("ChestPosition", Vector2(600, 200)), atlas)
 	_spawn_food_shelf(atlas)
 

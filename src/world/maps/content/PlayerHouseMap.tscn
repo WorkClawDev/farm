@@ -120,13 +120,13 @@ size = Vector2(320, 32)
 size = Vector2(320, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_idxjv"]
-size = Vector2(150, 92)
+size = Vector2(46, 40)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1g7kg"]
-size = Vector2(140, 64)
+size = Vector2(52, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_xpgvo"]
-size = Vector2(105, 82)
+size = Vector2(38, 24)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_52ar5"]
 size = Vector2(105, 98)
@@ -239,7 +239,7 @@ preset = SubResource("Resource_phdtj")
 shape = SubResource("RectangleShape2D_ex7p6")
 
 [node name="Bed" type="StaticBody2D" parent="Collision" unique_id=195698412]
-position = Vector2(155, 116)
+position = Vector2(155, 130)
 collision_mask = 0
 script = ExtResource("11_k8gbm")
 preset = SubResource("Resource_phdtj")
@@ -248,7 +248,7 @@ preset = SubResource("Resource_phdtj")
 shape = SubResource("RectangleShape2D_idxjv")
 
 [node name="Table" type="StaticBody2D" parent="Collision" unique_id=235219394]
-position = Vector2(380, 107)
+position = Vector2(355, 134)
 collision_mask = 0
 script = ExtResource("11_k8gbm")
 preset = SubResource("Resource_phdtj")
@@ -257,7 +257,7 @@ preset = SubResource("Resource_phdtj")
 shape = SubResource("RectangleShape2D_1g7kg")
 
 [node name="Chest" type="StaticBody2D" parent="Collision" unique_id=1084217215]
-position = Vector2(602.5, 111)
+position = Vector2(555, 138)
 collision_mask = 0
 script = ExtResource("11_k8gbm")
 preset = SubResource("Resource_phdtj")

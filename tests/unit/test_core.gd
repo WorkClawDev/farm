@@ -3395,6 +3395,53 @@ func run_loopfeedback_tests() -> void:
 		)
 		house._in_bed_zone = false
 		assert_true(not sleep_prompt.available(), "离开床边后睡觉气泡不可用")
+	assert_true(PlayerHouse.BED_DISPLAY_SCALE == 0.5, "室内家具显示缩放是 0.5")
+	var bed_body: Node2D = house.map_root.get_node("Collision/Bed") as Node2D
+	var table_body: Node2D = house.map_root.get_node("Collision/Table") as Node2D
+	var chest_body: Node2D = house.map_root.get_node("Collision/Chest") as Node2D
+	var bed_shape_node: CollisionShape2D = bed_body.get_node("CollisionShape2D") as CollisionShape2D
+	var table_shape_node: CollisionShape2D = table_body.get_node("CollisionShape2D") as CollisionShape2D
+	var chest_shape_node: CollisionShape2D = chest_body.get_node("CollisionShape2D") as CollisionShape2D
+	var bed_shape: RectangleShape2D = bed_shape_node.shape as RectangleShape2D
+	var table_shape: RectangleShape2D = table_shape_node.shape as RectangleShape2D
+	var chest_shape: RectangleShape2D = chest_shape_node.shape as RectangleShape2D
+	assert_true(bed_shape != null and bed_shape.size == Vector2(46, 40), "床碰撞框是 46×40")
+	assert_true(table_shape != null and table_shape.size == Vector2(52, 32), "桌碰撞框是 52×32")
+	assert_true(chest_shape != null and chest_shape.size == Vector2(38, 24), "衣柜碰撞框是 38×24")
+	var bed_feet: Vector2 = (house.furniture_container.get_node("BedPosition") as Node2D).global_position
+	var table_feet: Vector2 = (house.furniture_container.get_node("TablePosition") as Node2D).global_position
+	var chest_feet: Vector2 = (house.furniture_container.get_node("ChestPosition") as Node2D).global_position
+	assert_true(
+		absf(bed_shape_node.global_position.y + bed_shape.size.y * 0.5 - bed_feet.y) <= 2.0
+			and absf(bed_shape_node.global_position.x - bed_feet.x) <= 2.0,
+		"床碰撞底边和水平中心贴在床脚点"
+	)
+	assert_true(
+		absf(table_shape_node.global_position.y + table_shape.size.y * 0.5 - table_feet.y) <= 2.0
+			and absf(table_shape_node.global_position.x - table_feet.x) <= 2.0,
+		"桌碰撞底边和水平中心贴在桌脚点"
+	)
+	assert_true(
+		absf(chest_shape_node.global_position.y + chest_shape.size.y * 0.5 - chest_feet.y) <= 2.0
+			and absf(chest_shape_node.global_position.x - chest_feet.x) <= 2.0,
+		"衣柜碰撞底边和水平中心贴在柜脚点"
+	)
+	var bed_zone: Area2D = house.interaction_zones.get_node("BedZone") as Area2D
+	var zone_shape_node: CollisionShape2D = bed_zone.get_node("CollisionShape2D") as CollisionShape2D
+	var zone_shape: RectangleShape2D = zone_shape_node.shape as RectangleShape2D
+	var sleeper: Node2D = house.get_node("Player") as Node2D
+	var foot_node: CollisionShape2D = sleeper.get_node("CollisionShape2D") as CollisionShape2D
+	var foot_shape: RectangleShape2D = foot_node.shape as RectangleShape2D
+	var foot_center: Vector2 = bed_zone.global_position + foot_node.position
+	var foot_rect := Rect2(foot_center - foot_shape.size * 0.5, foot_shape.size)
+	var zone_rect := Rect2(zone_shape_node.global_position - zone_shape.size * 0.5, zone_shape.size)
+	var bed_rect := Rect2(bed_shape_node.global_position - bed_shape.size * 0.5, bed_shape.size)
+	assert_true(
+		not (zone_shape.size == bed_shape.size and zone_shape_node.global_position.is_equal_approx(bed_shape_node.global_position))
+			and foot_rect.intersects(zone_rect)
+			and not foot_rect.intersects(bed_rect),
+		"床碰撞框与 BedZone 不重合，玩家脚可以走进睡觉区"
+	)
 	GameManager.player = saved_player
 	house.queue_free()
 	GameManager.player = saved_player
