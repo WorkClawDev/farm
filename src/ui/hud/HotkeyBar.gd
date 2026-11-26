@@ -180,10 +180,21 @@ func _slot_select_tooltip(item_tip: String) -> String:
 	return "%s\n点击选择 · Tab 下一格" % item_tip
 
 
+func next_occupied_hotbar_index(from_index: int) -> int:
+	for step in HOTBAR_SIZE:
+		var i: int = (from_index + 1 + step) % HOTBAR_SIZE
+		var data: Variant = Inventory.get_slot(i)
+		if data and not data.is_empty():
+			return i
+	return -1
+
+
 func _input(event: InputEvent) -> void:
 	# 数字键 1–6 由 Player 直选工具，这里不占用。7–9 也不再选物品。
 	if event.is_action_pressed("hotbar_next"):
-		_select((Inventory.get_selected_hotbar_index() + 1) % HOTBAR_SIZE)
+		var next_index: int = next_occupied_hotbar_index(Inventory.get_selected_hotbar_index())
+		if next_index >= 0:
+			_select(next_index)
 		get_viewport().set_input_as_handled()
 
 

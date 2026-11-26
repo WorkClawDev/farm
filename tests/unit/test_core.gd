@@ -63,6 +63,7 @@ func _ready() -> void:
 	run_hotbar_slot_focus_tests()
 	run_road_pebble_no_collision_tests()
 	run_shipping_bin_face_down_tests()
+	run_hotbar_tab_skip_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -2662,8 +2663,11 @@ func run_tool_number_hotkey_tests() -> void:
 	tab.action = "hotbar_next"
 	tab.pressed = true
 	bar._input(tab)
+	var next_index: int = bar.next_occupied_hotbar_index(index_before)
+	if next_index < 0:
+		next_index = index_before
 	assert_true(
-		Inventory.get_selected_hotbar_index() == (index_before + 1) % HotkeyBar.HOTBAR_SIZE,
+		Inventory.get_selected_hotbar_index() == next_index,
 		"Tab 仍切换快捷栏"
 	)
 	bar.queue_free()
@@ -4675,6 +4679,34 @@ func run_hotbar_slot_focus_tests() -> void:
 		)
 	bar.queue_free()
 	print("  Hotbar slot focus: All tests completed")
+
+func run_hotbar_tab_skip_tests() -> void:
+	print("\n[Hotbar Tab Skip]")
+	var backups: Array[Dictionary] = []
+	for index in range(HotkeyBar.HOTBAR_SIZE):
+		var data: Variant = Inventory.get_slot(index)
+		var item_id: String = ""
+		var quantity: int = 0
+		if data:
+			item_id = str(data.item_id)
+			quantity = int(data.quantity)
+		backups.append({"item_id": item_id, "quantity": quantity})
+	for index in range(HotkeyBar.HOTBAR_SIZE):
+		Inventory.set_slot(index, "", 0)
+	Inventory.set_slot(0, "turnip_seed", 1)
+	Inventory.set_slot(3, "turnip", 1)
+	var bar: HotkeyBar = HotkeyBar.new()
+	add_child(bar)
+	assert_true(bar.next_occupied_hotbar_index(0) == 3, "只有 0 和 3 有物品时从 0 跳到 3")
+	assert_true(bar.next_occupied_hotbar_index(3) == 0, "只有 0 和 3 有物品时从 3 回到 0")
+	for index in range(HotkeyBar.HOTBAR_SIZE):
+		Inventory.set_slot(index, "", 0)
+	assert_true(bar.next_occupied_hotbar_index(0) == -1, "快捷栏全空时下一格是 -1")
+	for index in range(HotkeyBar.HOTBAR_SIZE):
+		var entry: Dictionary = backups[index]
+		Inventory.set_slot(index, str(entry["item_id"]), int(entry["quantity"]))
+	bar.queue_free()
+	print("  Hotbar tab skip: All tests completed")
 
 ## 东边土路石子 (1200, 300) 只显示，不挡路。
 func run_road_pebble_no_collision_tests() -> void:

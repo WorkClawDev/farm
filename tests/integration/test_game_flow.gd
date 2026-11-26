@@ -1441,7 +1441,7 @@ func _exercise_tool_number_keys() -> void:
 	_record(
 		"Tab 切到下一格并收起工具",
 		tm.is_using_hotbar_item()
-			and Inventory.get_selected_hotbar_index() == (index_before_tab + 1) % HotkeyBar.HOTBAR_SIZE
+			and Inventory.get_selected_hotbar_index() == hotbar.next_occupied_hotbar_index(index_before_tab)
 	)
 
 	farm.queue_free()
