@@ -45,6 +45,7 @@ func _ready() -> void:
 	run_house_back_ysort_tests()
 	run_shop_find_guide_tests()
 	run_shop_confirm_enter_tests()
+	run_shop_full_pack_enter_tests()
 	run_quest_tracker_feature_tests()
 	run_loopfeedback_tests()
 	run_hoe_station_priority_tests()
@@ -3183,6 +3184,105 @@ func run_shop_confirm_enter_tests() -> void:
 	TimeManager.current_day = saved_day
 	TimeManager.current_season = saved_season
 	print("  Shop confirm enter: All tests completed")
+
+
+func run_shop_full_pack_enter_tests() -> void:
+	print("\n[Shop Full Pack Enter]")
+	var saved_time: float = TimeManager.current_time
+	var saved_day: int = TimeManager.current_day
+	var saved_season: int = TimeManager.current_season
+	var money_before: int = MoneySystem.get_money()
+	var inv_snapshot: Dictionary = Inventory.save_state()
+	TimeManager.current_time = 10.0
+	TimeManager.current_day = 10
+	TimeManager.current_season = 0
+	var shop: ShopUI = ShopUI.new()
+	add_child(shop)
+	# open() emits shop_opened, and that handler awaits a frame. Skip it so this test stays synchronous.
+	shop.shop_system.disconnect("shop_opened", shop._on_shop_opened)
+	var shop_open: bool = bool(shop.shop_system.call("is_shop_open", "seed_shop"))
+	if shop_open:
+		shop.open("seed_shop")
+		shop.set_mode(ShopUI.UIMode.BUY)
+	var item_id: String = ""
+	if not shop._item_buttons.is_empty():
+		item_id = str(shop._item_buttons[0].get_meta("shop_item_id", ""))
+	Inventory.clear_inventory()
+	var filler_id: String = ""
+	for raw_fill_id in ItemDatabase.get_all_item_ids():
+		var fill_candidate: String = str(raw_fill_id)
+		if fill_candidate == item_id or not ItemDatabase.has_item(fill_candidate):
+			continue
+		filler_id = fill_candidate
+		break
+	var filled_pack: bool = false
+	if filler_id != "":
+		filled_pack = Inventory.add_item(filler_id, Inventory.MAX_SLOTS * Inventory.MAX_STACK)
+	var pack_blocked: bool = item_id != "" and not Inventory.can_add_item(item_id, 1)
+	MoneySystem.set_money(100000)
+	var count_before: int = 0
+	if item_id != "":
+		count_before = Inventory.get_item_count(item_id)
+		shop._select_item(item_id)
+	shop._update_checkout()
+	var money_at_try: int = MoneySystem.get_money()
+	var qty_focused: bool = false
+	if shop._quantity != null and shop._confirm != null and shop._confirm.disabled:
+		shop._focus_quantity()
+		qty_focused = shop._is_quantity_focus(shop.get_viewport().gui_get_focus_owner())
+	if qty_focused:
+		var accept_qty: InputEventAction = InputEventAction.new()
+		accept_qty.action = "ui_accept"
+		accept_qty.pressed = true
+		shop.get_viewport().push_input(accept_qty)
+	var count_after: int = 0
+	if item_id != "":
+		count_after = Inventory.get_item_count(item_id)
+	assert_true(
+		shop_open
+			and filled_pack
+			and pack_blocked
+			and qty_focused
+			and item_id != ""
+			and shop.visible
+			and count_after == count_before
+			and MoneySystem.get_money() == money_at_try
+			and shop._status.text == shop._checkout_error
+			and shop._checkout_error == "背包空间不足",
+		"背包已满时数量框 ui_accept 没买成，商店仍可见，提示等于背包空间不足"
+	)
+	shop._clear_selection()
+	assert_true(shop._checkout_error == "", "清空选择后结算错误为空")
+	if item_id != "":
+		shop._select_item(item_id)
+	shop._update_checkout()
+	var buy_disabled: bool = shop._confirm != null and shop._confirm.disabled and not shop._checkout_error.is_empty()
+	var close_focused: bool = false
+	if buy_disabled and shop._close_button != null:
+		shop._status.text = ""
+		shop._close_button.grab_focus()
+		close_focused = shop.get_viewport().gui_get_focus_owner() == shop._close_button
+	if close_focused:
+		var accept_close: InputEventAction = InputEventAction.new()
+		accept_close.action = "ui_accept"
+		accept_close.pressed = true
+		shop.get_viewport().push_input(accept_close)
+	assert_true(
+		close_focused
+			and buy_disabled
+			and shop.visible
+			and not shop._is_closing
+			and shop._status.text == shop._checkout_error
+			and shop._checkout_error == "背包空间不足",
+		"购买禁用且焦点在关闭按钮时按 Enter 不关店"
+	)
+	shop.free()
+	Inventory.load_state(inv_snapshot)
+	MoneySystem.set_money(money_before)
+	TimeManager.current_time = saved_time
+	TimeManager.current_day = saved_day
+	TimeManager.current_season = saved_season
+	print("  Shop full pack enter: All tests completed")
 
 
 func run_quest_tracker_feature_tests() -> void:

@@ -441,6 +441,7 @@ func _update_checkout() -> void:
 
 func _clear_selection() -> void:
 	selected_item_id = ""
+	_checkout_error = ""
 	_item_icon.texture = null
 	_item_name.text = "选择商品" if current_mode == UIMode.BUY else "选择要出售的物品"
 	_item_description.text = ""
@@ -790,7 +791,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if focus == _close_button:
-		if event.is_action_pressed("ui_focus_prev") or event.is_action_pressed("ui_left"):
+		if event.is_action_pressed("ui_accept") and _confirm != null and _confirm.disabled and not _checkout_error.is_empty():
+			show_message(_checkout_error, true)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_focus_prev") or event.is_action_pressed("ui_left"):
 			_focus_confirm()
 			get_viewport().set_input_as_handled()
 
