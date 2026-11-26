@@ -36,7 +36,7 @@ const EDGE_PLACEMENTS: Array[Dictionary] = [
 	{"tex": TEX_EDGE_BUSH, "pos": Vector2(520, 500), "kind": "bush"},
 	{"tex": TEX_EDGE_TREE, "pos": Vector2(470, 660), "kind": "tree"},
 	{"tex": TEX_EDGE_BUSH, "pos": Vector2(540, 700), "kind": "bush"},
-	{"tex": TEX_EDGE_ROCK, "pos": Vector2(1200, 300), "kind": "rock"},
+	{"tex": TEX_EDGE_ROCK, "pos": Vector2(1200, 300), "kind": "rock", "radius": 0.0},
 ]
 ## South lip props. Private submodule only; skipped when the texture root is missing.
 const SOUTH_EDGE_PLACEMENTS: Array[Dictionary] = [
@@ -86,6 +86,7 @@ func _place_edge_decor() -> int:
 			continue
 		var feet: Vector2 = entry["pos"]
 		var kind := str(entry.get("kind", "decor"))
+		var radius: float = float(entry.get("radius", 10.0 if kind == "tree" else 8.0))
 		var body := StaticBody2D.new()
 		body.name = "edge_%s_%d_%d" % [kind, int(feet.x), int(feet.y)]
 		body.position = feet
@@ -100,12 +101,13 @@ func _place_edge_decor() -> int:
 		var display_h := texture.get_height() * EDGE_SCALE
 		sprite.position = Vector2(0, -display_h * 0.5)
 		body.add_child(sprite)
-		var collision := CollisionShape2D.new()
-		var shape := CircleShape2D.new()
-		shape.radius = 10.0 if kind == "tree" else 8.0
-		collision.shape = shape
-		collision.position = Vector2(0, -4)
-		body.add_child(collision)
+		if radius != 0.0:
+			var collision := CollisionShape2D.new()
+			var shape := CircleShape2D.new()
+			shape.radius = radius
+			collision.shape = shape
+			collision.position = Vector2(0, -4)
+			body.add_child(collision)
 		add_child(body)
 		placed += 1
 	return placed

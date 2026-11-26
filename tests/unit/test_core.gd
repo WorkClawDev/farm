@@ -61,6 +61,7 @@ func _ready() -> void:
 	run_upgrade_station_hint_tests()
 	run_pickaxe_whiff_stamina_tests()
 	run_hotbar_slot_focus_tests()
+	run_road_pebble_no_collision_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4639,3 +4640,40 @@ func run_hotbar_slot_focus_tests() -> void:
 		)
 	bar.queue_free()
 	print("  Hotbar slot focus: All tests completed")
+
+## 东边土路石子 (1200, 300) 只显示，不挡路。
+func run_road_pebble_no_collision_tests() -> void:
+	print("\n[Road Pebble]")
+	var decor_script: GDScript = load("res://src/world/objects/FarmMapDecor.gd")
+	var placements: Array = decor_script.EDGE_PLACEMENTS
+	var found_pebble := false
+	var pebble_radius_ok := false
+	var stray_radius := 0
+	for raw in placements:
+		var entry: Dictionary = raw
+		var pos: Vector2 = entry["pos"]
+		if pos == Vector2(1200, 300):
+			found_pebble = true
+			pebble_radius_ok = entry.has("radius") and is_equal_approx(float(entry["radius"]), 0.0)
+		elif entry.has("radius"):
+			stray_radius += 1
+	assert_true(found_pebble and pebble_radius_ok, "EDGE_PLACEMENTS (1200, 300) radius is 0.0")
+	assert_true(stray_radius == 0, "other EDGE_PLACEMENTS entries have no radius key")
+	var decor: Node2D = decor_script.new() as Node2D
+	add_child(decor)
+	var pebble: Node = decor.get_node_or_null("edge_rock_1200_300")
+	var pebble_shapes: int = 0
+	if pebble != null:
+		for child in pebble.get_children():
+			if child is CollisionShape2D:
+				pebble_shapes += 1
+	assert_true(pebble != null and pebble_shapes == 0, "edge_rock_1200_300 exists and has no CollisionShape2D")
+	var bush: Node = decor.get_node_or_null("edge_bush_520_500")
+	var bush_shapes: int = 0
+	if bush != null:
+		for child in bush.get_children():
+			if child is CollisionShape2D:
+				bush_shapes += 1
+	assert_true(bush != null and bush_shapes > 0, "edge_bush_520_500 still has collision")
+	decor.free()
+	print("  Road pebble: All tests completed")
