@@ -3142,8 +3142,9 @@ func _exercise_house_bed_path() -> void:
 					and not shelf.y_sort_enabled
 					and is_equal_approx(shelf.global_position.y, shelf_rect.end.y)
 			)
-			var zone_shape := (bed_zone.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D
-			var zone_rect := Rect2(bed - zone_shape.size * 0.5, zone_shape.size)
+			var zone_node := bed_zone.get_node("CollisionShape2D") as CollisionShape2D
+			var zone_shape := zone_node.shape as RectangleShape2D
+			var zone_rect := Rect2(zone_node.global_position - zone_shape.size * 0.5, zone_shape.size)
 			_record("睡觉判定区不和食物架重叠", not zone_rect.intersects(shelf_rect))
 			var kitchen := house.get_node("InteractionZones/Kitchen") as Node2D
 			var upgrade := house.get_node("InteractionZones/UpgradeStation") as Node2D
@@ -3214,7 +3215,7 @@ func _exercise_house_bed_path() -> void:
 					if body == player:
 						in_zone = true
 			var at_bed := _sprite_frame_rect(player_sprite)
-			_record("走到床边能触发睡觉区", in_zone and player.global_position.distance_to(bed) < 8.0)
+			_record("走到床边能触发睡觉区", in_zone and player.global_position.distance_to(sleep_spot) < 8.0)
 			_record("床边的人没有被食物架盖住", not at_bed.intersects(shelf_rect))
 	var f_mapped := false
 	for action in InputMap.get_actions():

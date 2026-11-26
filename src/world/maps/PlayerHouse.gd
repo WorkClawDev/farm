@@ -58,6 +58,7 @@ func _ready() -> void:
 	_apply_house_upgrades()
 	_setup_furniture()
 	_setup_bed_sprite()
+	_setup_bed_zone()
 	_setup_bed_prompt()
 	_setup_exit_guide()
 	# Leave by the door you came in through (BUG-40): the village door or the farm.
@@ -84,6 +85,47 @@ func _show_village_home_hint() -> void:
 		return
 	UIManager.show_toast(text, {}, "info")
 
+
+const BED_ZONE_PAD := 40.0
+
+
+## Bed sleep zone covers the bed's left, right and foot sides (not the headboard).
+func _bed_rect() -> Rect2:
+	if map_root == null:
+		return Rect2()
+	var shape_node := map_root.get_node_or_null("Collision/Bed/CollisionShape2D") as CollisionShape2D
+	if shape_node == null:
+		return Rect2()
+	var rect_shape := shape_node.shape as RectangleShape2D
+	if rect_shape == null:
+		return Rect2()
+	return Rect2(shape_node.global_position - rect_shape.size * 0.5, rect_shape.size)
+
+
+func _setup_bed_zone() -> void:
+	if interaction_zones == null:
+		return
+	var shape_node := interaction_zones.get_node_or_null("BedZone/CollisionShape2D") as CollisionShape2D
+	var bed := _bed_rect()
+	if shape_node == null or bed.size == Vector2.ZERO:
+		return
+	var zone := Rect2(bed.position.x - BED_ZONE_PAD, bed.position.y, bed.size.x + BED_ZONE_PAD * 2.0, bed.size.y + BED_ZONE_PAD)
+	var shape := RectangleShape2D.new()
+	shape.size = zone.size
+	shape_node.shape = shape
+	shape_node.global_position = zone.get_center()
+
+
+func _player_faces_bed(player: Node2D) -> bool:
+	if player == null or not player.has_method("_get_direction_vector"):
+		return true
+	var bed := _bed_rect()
+	if bed.size == Vector2.ZERO or bed.has_point(player.global_position):
+		return true
+	var nearest := Vector2(clampf(player.global_position.x, bed.position.x, bed.end.x), clampf(player.global_position.y, bed.position.y, bed.end.y))
+	var to_bed := (nearest - player.global_position).normalized()
+	var dir: Vector2 = player.call("_get_direction_vector")
+	return dir.dot(to_bed) > 0.3
 
 ## Same InteractPrompt bubble as the workbench, shipping bin, and stove.
 func _setup_bed_prompt() -> void:
@@ -236,6 +278,8 @@ func _input(event: InputEvent) -> void:
 		if UIManager == null or UIManager.has_open_confirmation():
 			return
 		if GameManager.current_state != GameManager.GameState.PLAYING:
+			return
+		if not _player_faces_bed(get_tree().get_first_node_in_group("player") as Node2D):
 			return
 		get_viewport().set_input_as_handled()
 		_show_sleep_dialog()

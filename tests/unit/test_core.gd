@@ -64,6 +64,7 @@ func _ready() -> void:
 	run_road_pebble_no_collision_tests()
 	run_shipping_bin_face_down_tests()
 	run_hotbar_tab_skip_tests()
+	run_bed_zone_sides_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -3949,10 +3950,10 @@ func run_ui_polish_tests() -> void:
 	)
 	assert_true(
 		exit_shape != null and bed_shape != null
-			and bed_shape.size == Vector2(64, 32)
-			and is_equal_approx(exit_shape.size.x, bed_shape.size.x + 64.0)
-			and is_equal_approx(exit_shape.size.y, bed_shape.size.y),
-		"出口判定两侧各加宽 32px，床的判定不变"
+			and is_equal_approx(exit_shape.size.x, 128.0)
+			and is_equal_approx(exit_shape.size.y, 32.0)
+			and bed_shape.size.x > 64.0,
+		"出口判定两侧各加宽 32px；床判定单独扩到左右和床尾"
 	)
 	assert_true(
 		hint != null and sign != null and sign.text == "↓ 出门" and not sign.visible,
@@ -4783,3 +4784,49 @@ func run_road_pebble_no_collision_tests() -> void:
 	assert_true(bush != null and bush_shapes > 0, "edge_bush_520_500 still has collision")
 	decor.free()
 	print("  Road pebble: All tests completed")
+
+class _FacingStub extends Node2D:
+	var dir := Vector2.ZERO
+	func _get_direction_vector() -> Vector2:
+		return dir
+
+
+func run_bed_zone_sides_tests() -> void:
+	print("\n--- Bed Zone Sides Tests ---")
+	var saved_player = GameManager.player
+	var house := (load("res://src/world/maps/PlayerHouse.tscn") as PackedScene).instantiate() as PlayerHouse
+	add_child(house)
+	var bed: Rect2 = house._bed_rect()
+	var zone_node := house.interaction_zones.get_node("BedZone/CollisionShape2D") as CollisionShape2D
+	var zone_shape := zone_node.shape as RectangleShape2D
+	var zone := Rect2(zone_node.global_position - zone_shape.size * 0.5, zone_shape.size)
+	var mid_y: float = bed.get_center().y
+	var left := Vector2(bed.position.x - 20.0, mid_y)
+	var right := Vector2(bed.end.x + 20.0, mid_y)
+	var foot := Vector2(bed.get_center().x, bed.end.y + 20.0)
+	var head := Vector2(bed.get_center().x, bed.position.y - 20.0)
+	assert_true(bed.size != Vector2.ZERO, "能取到床碰撞矩形")
+	assert_true(zone.has_point(left) and zone.has_point(right) and zone.has_point(foot), "床左、右、床尾都在睡觉区内")
+	assert_true(not zone.has_point(head), "床头上方不在睡觉区")
+	assert_true(not zone.has_point(house.exit_area.global_position), "门口不在睡觉区")
+	var up := house.interaction_zones.get_node_or_null("UpgradeStation") as Node2D
+	assert_true(up == null or not zone.has_point(up.global_position), "睡觉区不覆盖升级站")
+	var stub := _FacingStub.new()
+	house.add_child(stub)
+	stub.global_position = left
+	stub.dir = Vector2.RIGHT
+	var left_ok: bool = house._player_faces_bed(stub)
+	stub.dir = Vector2.LEFT
+	var left_away: bool = house._player_faces_bed(stub)
+	stub.global_position = right
+	stub.dir = Vector2.LEFT
+	var right_ok: bool = house._player_faces_bed(stub)
+	stub.global_position = foot
+	stub.dir = Vector2.UP
+	var foot_ok: bool = house._player_faces_bed(stub)
+	stub.dir = Vector2.DOWN
+	var foot_away: bool = house._player_faces_bed(stub)
+	assert_true(left_ok and right_ok and foot_ok, "左/右/床尾面朝床判定为可睡")
+	assert_true(not left_away and not foot_away, "背对床不触发睡觉")
+	house.queue_free()
+	GameManager.player = saved_player
