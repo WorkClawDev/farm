@@ -62,6 +62,7 @@ func _ready() -> void:
 	run_pickaxe_whiff_stamina_tests()
 	run_hotbar_slot_focus_tests()
 	run_road_pebble_no_collision_tests()
+	run_shipping_bin_face_down_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -3563,6 +3564,40 @@ func run_loopfeedback_tests() -> void:
 	GameManager.player = saved_player
 	print("  Loop feedback: All tests completed")
 
+
+
+func run_shipping_bin_face_down_tests() -> void:
+	print("\n[Shipping Bin Face Down]")
+	var saved_state = GameManager.current_state
+	var saved_active = GameManager.is_game_active
+	var saved_paused := get_tree().paused
+	var saved_player = GameManager.player
+
+	var farm := HoeStationFarmStub.new()
+	add_child(farm)
+	var bin := (load("res://src/world/objects/ShippingBin.tscn") as PackedScene).instantiate() as ShippingBin
+	bin.position = Vector2.ZERO
+	farm.add_child(bin)
+	var player := (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	farm.add_child(player)
+	GameManager.current_state = GameManager.GameState.PLAYING
+	GameManager.is_game_active = true
+	get_tree().paused = false
+	player._interact_needs_release = false
+	player._interact_blocked_until_msec = 0
+
+	var solid: Node2D = bin.get_node_or_null("SolidBody")
+	player.global_position = solid.global_position + Vector2(0, -24)
+	player.current_direction = player.Direction.DOWN
+	player.tool_manager.equip_tool(ToolManager.ToolType.HOE)
+	bin._on_body_entered(player)
+	assert_true(player.station_interact_yields_to_tool(bin) == false, "出货箱 SolidBody 正北约 24px 朝下时不让给锄头")
+
+	GameManager.current_state = saved_state
+	GameManager.is_game_active = saved_active
+	get_tree().paused = saved_paused
+	GameManager.player = saved_player
+	farm.queue_free()
 
 class HoeStationFarmStub extends Node2D:
 	var actions: Array = []

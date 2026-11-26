@@ -229,6 +229,9 @@ func station_interact_yields_to_tool(station: Node) -> bool:
 		return false
 	if not _held_tool_acts_on_plot():
 		return false
+	var ahead: Vector2 = global_position + _get_direction_vector() * interaction_range
+	if _station_solid_covers_point(station, ahead):
+		return false
 	var farm := _find_farm_scene()
 	if farm == null:
 		return false
