@@ -39,6 +39,8 @@ func _build_ui() -> void:
 	for index in range(HOTBAR_SIZE):
 		var slot := UIFactory.button("", &"SlotButton", Vector2(60, 58))
 		slot.name = "Slot_%d" % index
+		# 点过的 Button 会抢走键盘焦点。Space 也是 ui_accept，会再触发 pressed → put_away_tool。
+		slot.focus_mode = Control.FOCUS_NONE
 		slot.clip_contents = false
 		slot.tooltip_text = UIFactory.slot_tooltip("", 0)
 		slot.pressed.connect(_select.bind(index))

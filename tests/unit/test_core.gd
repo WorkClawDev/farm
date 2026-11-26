@@ -60,6 +60,7 @@ func _ready() -> void:
 	run_animal_scale_tests()
 	run_upgrade_station_hint_tests()
 	run_pickaxe_whiff_stamina_tests()
+	run_hotbar_slot_focus_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4623,3 +4624,18 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 	GameManager.is_game_active = saved_active
 	get_tree().paused = saved_paused
 	print("  Pickaxe whiff stamina: All tests completed")
+
+## 快捷栏格子是 Button。鼠标点选后不能抢键盘焦点，否则 Space（ui_accept）会再按下该格。
+func run_hotbar_slot_focus_tests() -> void:
+	print("\n[Hotbar Slot Focus]")
+	var bar: HotkeyBar = HotkeyBar.new()
+	add_child(bar)
+	for index in range(HotkeyBar.HOTBAR_SIZE):
+		var slot_name: String = "Slot_%d" % index
+		var slot: Button = bar.find_child(slot_name, true, false) as Button
+		assert_true(
+			slot != null and slot.focus_mode == Control.FOCUS_NONE,
+			"快捷栏 %s 不抢键盘焦点" % slot_name
+		)
+	bar.queue_free()
+	print("  Hotbar slot focus: All tests completed")
