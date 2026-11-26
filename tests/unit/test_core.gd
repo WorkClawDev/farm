@@ -59,6 +59,7 @@ func _ready() -> void:
 	run_south_edge_c_tests()
 	run_animal_scale_tests()
 	run_upgrade_station_hint_tests()
+	run_pickaxe_whiff_stamina_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4525,3 +4526,100 @@ func run_upgrade_station_hint_tests() -> void:
 	assert_true(house.has_method("_on_upgrade_station_exited"), "PlayerHouse 有升级站离开处理")
 	house.free()
 	print("  Upgrade station hint: All tests completed")
+
+
+class PickaxeWhiffFarm extends Node2D:
+	var logic: Farm
+	var calls: int = 0
+
+	func get_facing_plot_coord(world_position: Vector2, facing: Vector2) -> Vector2i:
+		return logic.get_facing_plot_coord(world_position, facing)
+
+	func get_standing_plot_coord(world_position: Vector2) -> Vector2i:
+		return logic.get_standing_plot_coord(world_position)
+
+	func perform_farm_action(coord: Vector2i, tool_type: ToolManager.ToolType) -> Dictionary:
+		calls += 1
+		var result: Dictionary = logic.perform_farm_action(coord, tool_type)
+		return result
+
+
+## 镐子挥空：田格和网格外都只扣一次 Pickaxe.energy_cost。
+func run_pickaxe_whiff_stamina_tests() -> void:
+	print("\n[Pickaxe Whiff Stamina]")
+	var saved_stamina: float = StaminaManager.current_stamina
+	var farm_snapshot: Dictionary = FarmState.get_save_state()
+	var inv_snapshot: Dictionary = Inventory.save_state()
+	var saved_state: int = GameManager.current_state
+	var saved_active: bool = GameManager.is_game_active
+	var saved_paused: bool = get_tree().paused
+	var saved_player: Node2D = GameManager.player if is_instance_valid(GameManager.player) else null
+	var plot := Vector2i(3, 3)
+	var fixture: Dictionary = FarmState.get_save_state()
+	var cells: Array = fixture.get("cells", [])
+	for raw in cells:
+		var cell: Dictionary = raw
+		var coord := Vector2i(int(cell.get("x", -1)), int(cell.get("y", -1)))
+		if coord != plot:
+			continue
+		cell["debris"] = ""
+		cell["debris_hits"] = 0
+		cell["state"] = FarmState.UNTILLED
+		cell["crop"] = {}
+	assert_true(FarmState.load_save_state(fixture), "镐子挥空夹具可以载入")
+	assert_true(FarmState.get_debris(plot).is_empty(), "挥空那格没有杂物")
+
+	var logic: Farm = Farm.new()
+	var host := PickaxeWhiffFarm.new()
+	host.logic = logic
+	add_child(host)
+	var player := (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	host.add_child(player)
+	player.tool_manager.equip_tool(ToolManager.ToolType.PICKAXE)
+	var pickaxe: Pickaxe = player.tool_manager.tools.get(ToolManager.ToolType.PICKAXE) as Pickaxe
+	var cost: int = pickaxe.energy_cost if pickaxe != null else 0
+	assert_true(cost > 0, "镐子 energy_cost 大于 0")
+	var origin: Vector2 = logic.PLOT_ORIGIN
+	var spacing: float = logic.PLOT_SPACING
+	var state_before: int = int(FarmState.get_cell(plot).get("state", -1))
+
+	StaminaManager.set_stamina(40.0)
+	player.global_position = origin + Vector2(plot + Vector2i(0, 1)) * spacing
+	player.current_direction = player.Direction.UP
+	player.velocity = Vector2.ZERO
+	var before_plot: float = StaminaManager.current_stamina
+	player._use_tool_on_target()
+	assert_true(
+		host.calls == 1
+			and is_equal_approx(StaminaManager.current_stamina, before_plot - float(cost))
+			and not is_equal_approx(StaminaManager.current_stamina, before_plot - float(cost) * 2.0)
+			and FarmState.get_debris(plot).is_empty()
+			and int(FarmState.get_cell(plot).get("state", -1)) == state_before,
+		"镐子在田格挥空只扣一次 energy_cost"
+	)
+
+	StaminaManager.set_stamina(40.0)
+	var calls_after_plot: int = host.calls
+	player.global_position = origin + Vector2(-2, 3) * spacing
+	player.current_direction = player.Direction.LEFT
+	player.velocity = Vector2.ZERO
+	var before_out: float = StaminaManager.current_stamina
+	player._use_tool_on_target()
+	assert_true(
+		host.calls == calls_after_plot
+			and is_equal_approx(StaminaManager.current_stamina, before_out - float(cost))
+			and not is_equal_approx(StaminaManager.current_stamina, before_out - float(cost) * 2.0),
+		"镐子在网格外挥空只扣一次 energy_cost"
+	)
+
+	_unit_clear_toasts()
+	GameManager.player = saved_player if is_instance_valid(saved_player) else null
+	host.free()
+	logic.free()
+	FarmState.load_save_state(farm_snapshot)
+	Inventory.load_state(inv_snapshot)
+	StaminaManager.set_stamina(saved_stamina)
+	GameManager.current_state = saved_state
+	GameManager.is_game_active = saved_active
+	get_tree().paused = saved_paused
+	print("  Pickaxe whiff stamina: All tests completed")

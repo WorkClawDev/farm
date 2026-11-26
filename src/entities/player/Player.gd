@@ -327,12 +327,27 @@ func _use_tool_on_target() -> void:
 			if standing.x >= 0 and not FarmState.get_debris(standing).is_empty():
 				facing_coord = standing
 		if facing_coord.x >= 0:
-			farm.perform_farm_action(facing_coord, tool_manager.get_current_tool_type())
+			# 田格上的镐子挥空：没打中矿石，格子上也没有杂物。付不起就不挥。
+			# 清石头仍只走 perform_farm_action 的 2 点；打中矿石已在上面 return。
+			var pickaxe_whiff: bool = _is_pickaxe_plot_whiff(facing_coord)
+			if pickaxe_whiff and not _pickaxe_whiff_affordable():
+				UIManager.show_toast("体力不足", {}, "info")
+				return
+			var action: Dictionary = farm.perform_farm_action(facing_coord, tool_manager.get_current_tool_type())
+			if pickaxe_whiff and not bool(action.get("success", false)) and str(action.get("message", "")) != "体力不足":
+				_spend_pickaxe_whiff()
 			return
 		# BUG-9: 面向田地网格外（草地/土路，脚下不是杂物）时锄头要有提示。不翻地、不扣体力。其它工具仍走下面的探测。
 		if tool_manager.get_current_tool_type() == ToolManager.ToolType.HOE:
 			UIManager.show_toast("这里不能耕地", {}, "info")
 			return
+
+	# 草地 / 网格外：镐子挥空同样扣一次。打中矿石的分支已经 return，不会扣第二次。
+	if tool_manager.get_current_tool_type() == ToolManager.ToolType.PICKAXE:
+		if not _pickaxe_whiff_affordable():
+			UIManager.show_toast("体力不足", {}, "info")
+			return
+		_spend_pickaxe_whiff()
 
 	# 获取面向位置的目标
 	var target_pos = global_position + _get_direction_vector() * interaction_range
@@ -389,6 +404,34 @@ func _use_tool_on_ore(ore: Ore) -> void:
 	var pickaxe = tool_manager.tools.get(ToolManager.ToolType.PICKAXE)
 	if pickaxe != null and not pickaxe.is_mining and StaminaManager.current_stamina < pickaxe.energy_cost:
 		UIManager.show_toast("体力不足", {}, "info")
+
+## 面前这格没有杂物时，镐子才算挥空。石头、树枝等仍交给 perform_farm_action。
+func _is_pickaxe_plot_whiff(coord: Vector2i) -> bool:
+	if tool_manager == null or tool_manager.get_current_tool_type() != ToolManager.ToolType.PICKAXE:
+		return false
+	return FarmState.get_debris(coord).is_empty()
+
+
+func _pickaxe_energy_cost() -> int:
+	if tool_manager == null:
+		return 0
+	var pickaxe: Pickaxe = tool_manager.tools.get(ToolManager.ToolType.PICKAXE) as Pickaxe
+	if pickaxe == null:
+		return 0
+	return pickaxe.energy_cost
+
+
+func _pickaxe_whiff_affordable() -> bool:
+	var cost: int = _pickaxe_energy_cost()
+	if cost <= 0:
+		return true
+	return StaminaManager.current_stamina >= float(cost)
+
+
+func _spend_pickaxe_whiff() -> void:
+	var cost: int = _pickaxe_energy_cost()
+	if cost > 0:
+		StaminaManager.use_stamina(float(cost))
 
 ## BUG-21: villagers are solid, but when they crowd the player (three of them share
 ## the plaza target by the fountain) WASD looked dead. Like Stardew, pushing into a
