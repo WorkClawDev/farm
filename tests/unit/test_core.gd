@@ -2659,17 +2659,33 @@ func run_tool_number_hotkey_tests() -> void:
 	bar._input(key)
 	assert_true(Inventory.get_selected_hotbar_index() == index_before, "快捷栏不再吃数字键 1")
 	assert_true(bar.get_node("SelectHint").text == "点击或 Tab 选物品", "快捷栏提示改用点击或 Tab")
-	var tab := InputEventAction.new()
+	var tab_backups: Array[Dictionary] = []
+	var selected_before_tab: int = Inventory.get_selected_hotbar_index()
+	for tab_index in range(HotkeyBar.HOTBAR_SIZE):
+		var tab_data: Variant = Inventory.get_slot(tab_index)
+		var tab_item_id: String = ""
+		var tab_quantity: int = 0
+		if tab_data:
+			tab_item_id = str(tab_data.item_id)
+			tab_quantity = int(tab_data.quantity)
+		tab_backups.append({"item_id": tab_item_id, "quantity": tab_quantity})
+	for tab_index in range(HotkeyBar.HOTBAR_SIZE):
+		Inventory.set_slot(tab_index, "", 0)
+	Inventory.set_slot(0, "turnip_seed", 1)
+	Inventory.set_slot(2, "turnip", 1)
+	Inventory.set_selected_hotbar_index(0)
+	var tab: InputEventAction = InputEventAction.new()
 	tab.action = "hotbar_next"
 	tab.pressed = true
 	bar._input(tab)
-	var next_index: int = bar.next_occupied_hotbar_index(index_before)
-	if next_index < 0:
-		next_index = index_before
 	assert_true(
-		Inventory.get_selected_hotbar_index() == next_index,
+		Inventory.get_selected_hotbar_index() == 2,
 		"Tab 仍切换快捷栏"
 	)
+	for tab_index in range(HotkeyBar.HOTBAR_SIZE):
+		var tab_entry: Dictionary = tab_backups[tab_index]
+		Inventory.set_slot(tab_index, str(tab_entry["item_id"]), int(tab_entry["quantity"]))
+	Inventory.set_selected_hotbar_index(selected_before_tab)
 	bar.queue_free()
 	tm.queue_free()
 	player.free()
@@ -3569,7 +3585,6 @@ func run_loopfeedback_tests() -> void:
 	print("  Loop feedback: All tests completed")
 
 
-
 func run_shipping_bin_face_down_tests() -> void:
 	print("\n[Shipping Bin Face Down]")
 	var saved_state = GameManager.current_state
@@ -3591,6 +3606,14 @@ func run_shipping_bin_face_down_tests() -> void:
 	player._interact_blocked_until_msec = 0
 
 	var solid: Node2D = bin.get_node_or_null("SolidBody")
+	if solid == null:
+		assert_true(false, "出货箱 SolidBody 存在")
+		GameManager.current_state = saved_state
+		GameManager.is_game_active = saved_active
+		get_tree().paused = saved_paused
+		GameManager.player = saved_player
+		farm.queue_free()
+		return
 	player.global_position = solid.global_position + Vector2(0, -24)
 	player.current_direction = player.Direction.DOWN
 	player.tool_manager.equip_tool(ToolManager.ToolType.HOE)
@@ -4683,6 +4706,7 @@ func run_hotbar_slot_focus_tests() -> void:
 func run_hotbar_tab_skip_tests() -> void:
 	print("\n[Hotbar Tab Skip]")
 	var backups: Array[Dictionary] = []
+	var selected_backup: int = Inventory.get_selected_hotbar_index()
 	for index in range(HotkeyBar.HOTBAR_SIZE):
 		var data: Variant = Inventory.get_slot(index)
 		var item_id: String = ""
@@ -4701,10 +4725,25 @@ func run_hotbar_tab_skip_tests() -> void:
 	assert_true(bar.next_occupied_hotbar_index(3) == 0, "只有 0 和 3 有物品时从 3 回到 0")
 	for index in range(HotkeyBar.HOTBAR_SIZE):
 		Inventory.set_slot(index, "", 0)
+	Inventory.set_slot(3, "turnip", 1)
+	Inventory.set_selected_hotbar_index(3)
+	assert_true(
+		Inventory.get_selected_hotbar_index() == 3 and bar.next_occupied_hotbar_index(3) == 3,
+		"只有 3 号格有物品且选中 3 时下一格仍是 3"
+	)
+	for index in range(HotkeyBar.HOTBAR_SIZE):
+		Inventory.set_slot(index, "", 0)
 	assert_true(bar.next_occupied_hotbar_index(0) == -1, "快捷栏全空时下一格是 -1")
+	var empty_selected: int = Inventory.get_selected_hotbar_index()
+	var empty_tab: InputEventAction = InputEventAction.new()
+	empty_tab.action = "hotbar_next"
+	empty_tab.pressed = true
+	bar._input(empty_tab)
+	assert_true(Inventory.get_selected_hotbar_index() == empty_selected, "快捷栏全空时 Tab 不改变选中格")
 	for index in range(HotkeyBar.HOTBAR_SIZE):
 		var entry: Dictionary = backups[index]
 		Inventory.set_slot(index, str(entry["item_id"]), int(entry["quantity"]))
+	Inventory.set_selected_hotbar_index(selected_backup)
 	bar.queue_free()
 	print("  Hotbar tab skip: All tests completed")
 

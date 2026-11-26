@@ -1436,12 +1436,16 @@ func _exercise_tool_number_keys() -> void:
 	)
 
 	tm.equip_tool(ToolManager.ToolType.HOE)
-	var index_before_tab := Inventory.get_selected_hotbar_index()
+	for hotbar_slot in range(HotkeyBar.HOTBAR_SIZE):
+		Inventory.set_slot(hotbar_slot, "", 0)
+	Inventory.set_slot(0, "turnip_seed", 1)
+	Inventory.set_slot(2, "turnip", 1)
+	Inventory.set_selected_hotbar_index(0)
 	await _press_action(&"hotbar_next", 1)
 	_record(
 		"Tab 切到下一格并收起工具",
 		tm.is_using_hotbar_item()
-			and Inventory.get_selected_hotbar_index() == hotbar.next_occupied_hotbar_index(index_before_tab)
+			and Inventory.get_selected_hotbar_index() == 2
 	)
 
 	farm.queue_free()
