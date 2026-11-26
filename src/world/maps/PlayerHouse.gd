@@ -46,6 +46,7 @@ var house_data: Dictionary = {}
 
 var _exit_to_village := false
 var _in_bed_zone := false
+var _in_upgrade_zone := false
 var _exit_sign: Label
 
 func _ready() -> void:
@@ -72,6 +73,9 @@ static func village_home_hint(spawn_point: String) -> String:
 	if spawn_point == "village_house_entrance":
 		return "这是住家，商店在外面找莉莉"
 	return ""
+
+static func upgrade_station_hint() -> String:
+	return "房屋升级暂未开放"
 
 func _show_village_home_hint() -> void:
 	var spawn := GameManager.current_spawn_point if GameManager else ""
@@ -189,6 +193,7 @@ func _connect_signals() -> void:
 	var upgrade_station = interaction_zones.get_node_or_null("UpgradeStation")
 	if upgrade_station:
 		upgrade_station.body_entered.connect(_on_upgrade_station_entered)
+		upgrade_station.body_exited.connect(_on_upgrade_station_exited)
 
 	# 连接EventBus信号
 	if EventBus:
@@ -217,19 +222,32 @@ func _on_bed_zone_exited(body: Node2D) -> void:
 
 func _on_upgrade_station_entered(body: Node2D) -> void:
 	if body is Player:
-		# 显示房屋升级UI
-		_show_upgrade_ui()
+		_in_upgrade_zone = true
+
+func _on_upgrade_station_exited(body: Node2D) -> void:
+	if body is Player:
+		_in_upgrade_zone = false
 
 func _input(event: InputEvent) -> void:
 	# BUG-8: popup only on a fresh interact press while inside the zone.
-	if not _in_bed_zone or event.is_echo() or not event.is_action_pressed("interact"):
+	if _in_bed_zone:
+		if event.is_echo() or not event.is_action_pressed("interact"):
+			return
+		if UIManager == null or UIManager.has_open_confirmation():
+			return
+		if GameManager.current_state != GameManager.GameState.PLAYING:
+			return
+		get_viewport().set_input_as_handled()
+		_show_sleep_dialog()
 		return
-	if UIManager == null or UIManager.has_open_confirmation():
+	if not _in_upgrade_zone or event.is_echo() or not event.is_action_pressed("interact"):
+		return
+	if UIManager != null and UIManager.has_open_confirmation():
 		return
 	if GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 	get_viewport().set_input_as_handled()
-	_show_sleep_dialog()
+	_show_upgrade_ui()
 
 func _show_sleep_dialog() -> void:
 	UIManager.show_confirmation({
@@ -251,6 +269,11 @@ func _on_sleep_canceled() -> void:
 func _show_upgrade_ui() -> void:
 	if HouseUpgradeSystem and HouseUpgradeSystem.has_method("open_upgrade_ui"):
 		HouseUpgradeSystem.open_upgrade_ui()
+		return
+	if UIManager == null:
+		return
+	var toast_args: Dictionary = {}
+	UIManager.show_toast(upgrade_station_hint(), toast_args, "info")
 
 func _apply_house_upgrades() -> void:
 	# 根据房屋等级和已解锁房间更新场景

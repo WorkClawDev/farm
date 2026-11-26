@@ -57,6 +57,7 @@ func _ready() -> void:
 	run_cliff_north_wall_tests()
 	run_south_edge_c_tests()
 	run_animal_scale_tests()
+	run_upgrade_station_hint_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4413,3 +4414,14 @@ func _assert_scaled_animal(animal: Animal, collision_scale: float, label: String
 		assert_true(animal.product_spawn_point != null and animal.product_spawn_point.position == product_point, "Cow product point should be (0, 24) * 0.8")
 	animal.free()
 
+
+func run_upgrade_station_hint_tests() -> void:
+	print("\n[Upgrade Station Hint]")
+	assert_true(
+		PlayerHouse.upgrade_station_hint() == "房屋升级暂未开放",
+		"升级站提示房屋升级暂未开放"
+	)
+	var house := PlayerHouse.new()
+	assert_true(house.has_method("_on_upgrade_station_exited"), "PlayerHouse 有升级站离开处理")
+	house.free()
+	print("  Upgrade station hint: All tests completed")
