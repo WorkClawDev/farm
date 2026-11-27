@@ -68,6 +68,7 @@ func _ready() -> void:
 	run_tool_null_target_tests()
 	run_shop_dirt_path_charge_tests()
 	run_shop_ui_highlight_status_tests()
+	run_bed_prompt_facing_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -3512,6 +3513,9 @@ func run_loopfeedback_tests() -> void:
 		GameManager.current_state = GameManager.GameState.PLAYING
 		get_tree().paused = false
 		house._in_bed_zone = true
+		var hidden_players: Array[Node] = get_tree().get_nodes_in_group("player")
+		for hidden_player in hidden_players:
+			hidden_player.remove_from_group("player")
 		if get_tree().has_meta(InteractPrompt.CACHE_META):
 			get_tree().remove_meta(InteractPrompt.CACHE_META)
 		sleep_prompt._process(0.0)
@@ -3523,6 +3527,8 @@ func run_loopfeedback_tests() -> void:
 			"靠近床显示 Space 睡觉，样式与工作台气泡相同"
 		)
 		house._in_bed_zone = false
+		for hidden_player in hidden_players:
+			hidden_player.add_to_group("player")
 		assert_true(not sleep_prompt.available(), "离开床边后睡觉气泡不可用")
 	assert_true(PlayerHouse.BED_DISPLAY_SCALE == 0.5, "室内家具显示缩放是 0.5")
 	var bed_body: Node2D = house.map_root.get_node("Collision/Bed") as Node2D
@@ -4908,3 +4914,27 @@ func run_shop_ui_highlight_status_tests() -> void:
 	TimeManager.current_time = saved_time
 	TimeManager.current_day = saved_day
 	TimeManager.current_season = saved_season
+
+func run_bed_prompt_facing_tests() -> void:
+	print("\n--- Bed Prompt Facing Tests ---")
+	var saved_player = GameManager.player
+	var house := (load("res://src/world/maps/PlayerHouse.tscn") as PackedScene).instantiate() as PlayerHouse
+	add_child(house)
+	var bed: Rect2 = house._bed_rect()
+	var left := Vector2(bed.position.x - 20.0, bed.get_center().y)
+	var stub := _FacingStub.new()
+	house.add_child(stub)
+	stub.global_position = left
+	house._in_bed_zone = true
+	stub.dir = Vector2.RIGHT
+	var facing_shown: bool = house._bed_prompt_available(stub)
+	stub.dir = Vector2.LEFT
+	var away_shown: bool = house._bed_prompt_available(stub)
+	house._in_bed_zone = false
+	stub.dir = Vector2.RIGHT
+	var outside_shown: bool = house._bed_prompt_available(stub)
+	assert_true(facing_shown, "在睡觉区且面朝床时显示睡觉气泡")
+	assert_true(not away_shown, "背对床时不显示睡觉气泡")
+	assert_true(not outside_shown, "不在睡觉区时不显示睡觉气泡")
+	house.queue_free()
+	GameManager.player = saved_player

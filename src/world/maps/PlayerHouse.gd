@@ -127,6 +127,9 @@ func _player_faces_bed(player: Node2D) -> bool:
 	var dir: Vector2 = player.call("_get_direction_vector")
 	return dir.dot(to_bed) > 0.3
 
+func _bed_prompt_available(player: Node2D) -> bool:
+	return _in_bed_zone and _player_faces_bed(player)
+
 ## Same InteractPrompt bubble as the workbench, shipping bin, and stove.
 func _setup_bed_prompt() -> void:
 	if interaction_zones == null:
@@ -141,7 +144,7 @@ func _setup_bed_prompt() -> void:
 			anchor = bed
 	if anchor.get_node_or_null("InteractPrompt") != null or zone.get_node_or_null("InteractPrompt") != null:
 		return
-	InteractPromptScript.attach(anchor, "睡觉", InteractPromptScript.sprite_top(anchor), func(): return _in_bed_zone)
+	InteractPromptScript.attach(anchor, "睡觉", InteractPromptScript.sprite_top(anchor), func(): return _bed_prompt_available(get_tree().get_first_node_in_group("player") as Node2D))
 
 
 func _setup_map() -> void:
