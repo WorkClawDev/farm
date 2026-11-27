@@ -66,6 +66,7 @@ func _ready() -> void:
 	run_hotbar_tab_skip_tests()
 	run_bed_zone_sides_tests()
 	run_tool_null_target_tests()
+	run_shop_dirt_path_charge_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4844,3 +4845,30 @@ func run_tool_null_target_tests() -> void:
 	assert_true(not h_ok and not bool(hoe.get("is_using")), "锄头挥空返回 false 且不进入使用状态")
 	pickaxe.queue_free()
 	hoe.queue_free()
+
+func run_shop_dirt_path_charge_tests() -> void:
+	print("\n[Dirt Path Charge]")
+	var shop = load("res://src/core/economy/ShopSystem.gd").new()
+	add_child(shop)
+	var saved_time := TimeManager.current_time
+	TimeManager.current_time = 10.0
+	var opened = shop.open_shop("seed_shop")
+	var money = shop._get_money_system()
+	var inventory = shop._get_inventory()
+	var original_money: int = int(money.get_money())
+	money.set_money(500)
+	var original_count: int = int(inventory.get_item_count("dirt_path"))
+	var unit: int = int(shop.calculate_buy_price("dirt_path", 1))
+	var total4: int = int(shop.calculate_buy_price("dirt_path", 4))
+	var bought: bool = bool(shop.buy_item("dirt_path", 4))
+	var spent: int = 500 - int(money.get_money())
+	assert_true(bool(opened) and bought and unit == 5 and total4 == unit * 4 and spent == total4, "土路买 4 个：单价×4 = 合计 = 实际扣款")
+	var extra: int = int(inventory.get_item_count("dirt_path")) - original_count
+	if extra > 0:
+		inventory.remove_item("dirt_path", extra)
+	money.set_money(original_money)
+	shop.close_shop()
+	TimeManager.current_time = saved_time
+	remove_child(shop)
+	shop.free()
+
