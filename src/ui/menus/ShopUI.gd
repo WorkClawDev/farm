@@ -98,6 +98,8 @@ func set_mode(mode: UIMode) -> void:
 	selected_item_id = ""
 	selected_quantity = 1
 	_quantity.value = 1
+	_status.text = ""
+	_status.modulate = Color.WHITE
 	_refresh_items()
 	_clear_selection()
 
@@ -379,6 +381,7 @@ func _select_item(item_id: String) -> void:
 	_status.text = ""
 	_status.modulate = Color.WHITE
 	_update_item_details()
+	_focus_selected_item()
 
 
 func _update_item_details() -> void:

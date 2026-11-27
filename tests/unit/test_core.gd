@@ -67,6 +67,7 @@ func _ready() -> void:
 	run_bed_zone_sides_tests()
 	run_tool_null_target_tests()
 	run_shop_dirt_path_charge_tests()
+	run_shop_ui_highlight_status_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4872,3 +4873,38 @@ func run_shop_dirt_path_charge_tests() -> void:
 	remove_child(shop)
 	shop.free()
 
+func run_shop_ui_highlight_status_tests() -> void:
+	print("\n[Shop UI Highlight/Status]")
+	var saved_time: float = TimeManager.current_time
+	var saved_day: int = TimeManager.current_day
+	var saved_season: int = TimeManager.current_season
+	var money_before: int = MoneySystem.get_money()
+	var inv_snapshot: Dictionary = Inventory.save_state()
+	TimeManager.current_time = 10.0
+	TimeManager.current_day = 10
+	TimeManager.current_season = 0
+	var shop: ShopUI = ShopUI.new()
+	add_child(shop)
+	shop.shop_system.disconnect("shop_opened", shop._on_shop_opened)
+	var shop_open: bool = bool(shop.shop_system.call("is_shop_open", "seed_shop"))
+	if shop_open:
+		shop.open("seed_shop")
+		shop.set_mode(ShopUI.UIMode.BUY)
+	var enough: bool = shop._item_buttons.size() >= 2
+	var focus_ok: bool = false
+	if enough:
+		var second: Button = shop._item_buttons[1]
+		shop._select_item(str(second.get_meta("shop_item_id", "")))
+		var owner: Control = shop.get_viewport().gui_get_focus_owner()
+		focus_ok = owner == second and owner != shop._item_buttons[0]
+	assert_true(shop_open and enough and focus_ok, "商店选中第二件后焦点跟到第二件，第一件不再高亮")
+	shop.show_message("购买成功：测试 ×1（1 金）")
+	shop.set_mode(ShopUI.UIMode.SELL)
+	assert_true(str(shop._status.text) == "" and shop._status.modulate == Color.WHITE, "切到出售页时清掉上一笔购买成功提示")
+	remove_child(shop)
+	shop.free()
+	Inventory.load_state(inv_snapshot)
+	MoneySystem.set_money(money_before)
+	TimeManager.current_time = saved_time
+	TimeManager.current_day = saved_day
+	TimeManager.current_season = saved_season
