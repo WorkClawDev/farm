@@ -51,6 +51,8 @@ func use(target: Node) -> bool:
 		print("[Pickaxe] Already mining")
 		return false
 
+	if target == null:
+		return false
 	# 检查目标是否为Ore
 	var ore: Ore = target as Ore
 	if ore == null:

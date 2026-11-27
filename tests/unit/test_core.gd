@@ -65,6 +65,7 @@ func _ready() -> void:
 	run_shipping_bin_face_down_tests()
 	run_hotbar_tab_skip_tests()
 	run_bed_zone_sides_tests()
+	run_tool_null_target_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4830,3 +4831,16 @@ func run_bed_zone_sides_tests() -> void:
 	assert_true(not left_away and not foot_away, "背对床不触发睡觉")
 	house.queue_free()
 	GameManager.player = saved_player
+
+func run_tool_null_target_tests() -> void:
+	print("\n--- Tool Null Target Tests ---")
+	var pickaxe := (load("res://src/entities/tools/Pickaxe.tscn") as PackedScene).instantiate()
+	var hoe := (load("res://src/entities/tools/Hoe.tscn") as PackedScene).instantiate()
+	add_child(pickaxe)
+	add_child(hoe)
+	var p_ok: bool = pickaxe.call("use", null)
+	var h_ok: bool = hoe.call("use", null)
+	assert_true(not p_ok and not bool(pickaxe.get("is_mining")), "镐子挥空返回 false 且不进入挖掘状态")
+	assert_true(not h_ok and not bool(hoe.get("is_using")), "锄头挥空返回 false 且不进入使用状态")
+	pickaxe.queue_free()
+	hoe.queue_free()

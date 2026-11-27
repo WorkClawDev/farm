@@ -31,6 +31,8 @@ func use(target: Node) -> bool:
 		print("[Hoe] Already in use")
 		return false
 
+	if target == null:
+		return false
 	# 检查目标是否为Soil
 	var soil: Soil = target as Soil
 	if soil == null:
