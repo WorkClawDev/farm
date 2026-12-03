@@ -107,6 +107,15 @@ func _physics_process(_delta: float) -> void:
 		interaction_hint.position.y = minf(_hint_base_y, d.y - HINT_ABOVE_FEET) if in_front else _hint_base_y
 
 
+## 气泡和挥镐同一个落点：面向点必须落进感应区。
+## 十字形距离成立，并且脚底沿朝向乘上射程的点也要落进感应区，气泡才亮。
+static func hint_reach_facing(d: Vector2, facing: Vector2, reach: float) -> bool:
+	var vertical: bool = absf(d.x) <= HINT_BAND_HALF and d.y >= -HINT_REACH_NORTH and d.y <= HINT_REACH_SOUTH
+	var horizontal: bool = absf(d.y) <= HINT_BAND_HALF and absf(d.x) <= HINT_REACH_SIDE
+	var hit: Vector2 = d + facing * reach
+	var facing_in_sense: bool = absf(hit.x) <= HINT_BAND_HALF and absf(hit.y) <= HINT_BAND_HALF
+	return (vertical or horizontal) and facing_in_sense
+
 ## 玩家脚底（Player 原点）相对矿石原点是否在提示范围内。
 func is_player_in_hint_reach() -> bool:
 	if not can_mine() or not is_inside_tree():
@@ -115,10 +124,9 @@ func is_player_in_hint_reach() -> bool:
 		_hint_player = get_tree().get_first_node_in_group("player") as Node2D
 	if _hint_player == null:
 		return false
-	var d := _hint_player.global_position - global_position
-	var vertical := absf(d.x) <= HINT_BAND_HALF and d.y >= -HINT_REACH_NORTH and d.y <= HINT_REACH_SOUTH
-	var horizontal := absf(d.y) <= HINT_BAND_HALF and absf(d.x) <= HINT_REACH_SIDE
-	return vertical or horizontal
+	var player_node := _hint_player as Player
+	if player_node == null: return false
+	return Ore.hint_reach_facing(_hint_player.global_position - global_position, player_node.get_facing_vector(), player_node.interaction_range)
 
 
 ## 全局主题的进度条是绿色，压在草地上看不见。矿石血条换成深底琥珀色。

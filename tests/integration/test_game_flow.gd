@@ -937,8 +937,8 @@ func _exercise_farm_ore_mining() -> void:
 	await get_tree().process_frame
 
 
-## 玩家真的走到矿石跟前（被 SolidBody 挡住的位置）时，四个方向都要显示「挖掘」。
-## 回归：从南边走上来时提示不出现（脚在实体碰撞下方 +42 左右）。
+## 走到挡住处时朝向必须对着矿石，气泡才亮；背对时不亮。
+## 走近时朝向对着矿石才显示「挖掘」；OreNorth 南边朝下时气泡不亮。
 func _exercise_farm_ore_hint_sides() -> void:
 	print("------------------------------------------------------------")
 	print("ORE-2 农场矿石「挖掘」提示：东南西北走到挡住的位置都显示，走开隐藏")
@@ -962,6 +962,14 @@ func _exercise_farm_ore_hint_sides() -> void:
 			continue
 		for side_name in ore_sides[ore_name]:
 			var side: Vector2 = all_sides[side_name]
+			if side_name == "南":
+				player.current_direction = Player.Direction.UP
+			elif side_name == "北":
+				player.current_direction = Player.Direction.DOWN
+			elif side_name == "东":
+				player.current_direction = Player.Direction.LEFT
+			elif side_name == "西":
+				player.current_direction = Player.Direction.RIGHT
 			# OreNorth 北、东的 96px 起点嵌在崖壁里：北 (1080,84) 在北壁（碰撞止于 y≈116），
 			# 东 (1176,180) 在第 18 列 outer_sw（x 1152–1216，行 0–3）。
 			# 贴墙空隙里脚框能站住的起点：北 (1080,136) 脚顶 y=120；东 (1136,180) 脚右缘 x=1148。
@@ -992,6 +1000,14 @@ func _exercise_farm_ore_hint_sides() -> void:
 				"%s 从%s边走到挡住处（%.0f, %.0f）显示「挖掘」" % [ore_name, side_name, stop.x, stop.y],
 				reached
 			)
+			if ore_name == "OreNorth" and side_name == "南":
+				player.current_direction = Player.Direction.DOWN
+				for _i in 3:
+					await get_tree().physics_frame
+				_record("OreNorth 站在南边挡住处朝下时「挖掘」不显示", hint != null and not hint.visible)
+				player.current_direction = Player.Direction.UP
+				for _i in 3:
+					await get_tree().physics_frame
 			# 100px：出了提示范围（南 72、其余 60），又不会走进 OreSouth 南边的出口触发区。
 			# OreNorth 在 (1080,180)。往北 100px 嵌进北壁（第 0–1 行，碰撞止于 y≈116）。
 			# 往东 100px 嵌进第 18 列 outer_sw 收口（x 1152–1216，行 0–3，设计如此）。

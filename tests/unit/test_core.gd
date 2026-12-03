@@ -70,6 +70,7 @@ func _ready() -> void:
 	run_shop_ui_highlight_status_tests()
 	run_bed_prompt_facing_tests()
 	run_target_highlight_tests()
+	run_ore_hint_facing_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5028,3 +5029,24 @@ func run_target_highlight_tests() -> void:
 	assert_true(not mark.visible, "hide_cell 后高亮不可见")
 	mark.free()
 	farm.free()
+
+
+func run_ore_hint_facing_tests() -> void:
+	print("\n[Ore Hint Facing]")
+	assert_true(not Ore.hint_reach_facing(Vector2(0, 60), Vector2.DOWN, 32.0), "站在矿石南边 60 处朝下：气泡不亮，对应实测白挥")
+	assert_true(Ore.hint_reach_facing(Vector2(0, 60), Vector2.UP, 32.0), "站在矿石南边 60 处朝上：面向点落进感应区，气泡亮")
+	assert_true(Ore.hint_reach_facing(Vector2(0, 38), Vector2.UP, 32.0), "站在矿石南边 38 处朝上：气泡亮")
+	assert_true(not Ore.hint_reach_facing(Vector2(0, 38), Vector2.DOWN, 32.0), "站在矿石南边 38 处朝下：面向点在感应区外，气泡不亮")
+	assert_true(Ore.hint_reach_facing(Vector2(0, -60), Vector2.DOWN, 32.0), "站在矿石北边 60 处朝下：气泡亮")
+	assert_true(not Ore.hint_reach_facing(Vector2(0, -60), Vector2.UP, 32.0), "站在矿石北边 60 处朝上：气泡不亮")
+	assert_true(Ore.hint_reach_facing(Vector2(-60, 0), Vector2.RIGHT, 32.0), "站在矿石西边 60 处朝右：气泡亮")
+	assert_true(not Ore.hint_reach_facing(Vector2(-60, 0), Vector2.LEFT, 32.0), "站在矿石西边 60 处朝左：气泡不亮")
+	assert_true(Ore.hint_reach_facing(Vector2(60, 0), Vector2.LEFT, 32.0), "站在矿石东边 60 处朝左：气泡亮")
+	assert_true(not Ore.hint_reach_facing(Vector2(60, 0), Vector2.RIGHT, 32.0), "站在矿石东边 60 处朝右：气泡不亮")
+	assert_true(not Ore.hint_reach_facing(Vector2(0, 100), Vector2.UP, 32.0), "站在矿石南边 100 处朝上：超出十字形范围，气泡不亮")
+	assert_true(Ore.hint_reach_facing(Vector2(0, 0), Vector2.DOWN, 32.0), "站在矿石中心朝下：气泡亮")
+	assert_true(Ore.hint_reach_facing(Vector2(0, 0), Vector2.UP, 32.0), "站在矿石中心朝上：气泡亮")
+	assert_true(Ore.hint_reach_facing(Vector2(0, 0), Vector2.LEFT, 32.0), "站在矿石中心朝左：气泡亮")
+	assert_true(Ore.hint_reach_facing(Vector2(0, 0), Vector2.RIGHT, 32.0), "站在矿石中心朝右：气泡亮")
+	assert_true(Ore.hint_reach_facing(Vector2(50, 0), Vector2.LEFT, 32.0), "十字形水平带内站在东边 50 处朝左：面向点 x=18 落进感应区，气泡亮")
+	print("  Ore hint facing: All tests completed")

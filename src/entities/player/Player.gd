@@ -738,6 +738,9 @@ func _get_direction_vector() -> Vector2:
 		_:
 			return Vector2.DOWN
 
+func get_facing_vector() -> Vector2:
+	return _get_direction_vector()
+
 ## 受到伤害
 func take_damage(damage: int, source: Node = null) -> void:
 	if combat:
