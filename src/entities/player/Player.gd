@@ -531,8 +531,45 @@ const SPRITE_FEET_Y := 32.0  # frame bottom, in texture pixels below the sprite 
 var _breath_time := 0.0
 var _breathing := false
 
+var _target_highlight: TargetHighlight = null
+
 func _process(delta: float) -> void:
 	_update_idle_breathing(delta)
+	_update_target_highlight()
+
+func _exit_tree() -> void:
+	if _target_highlight != null and is_instance_valid(_target_highlight):
+		_target_highlight.queue_free()
+		_target_highlight = null
+
+func _update_target_highlight() -> void:
+	if _target_highlight == null:
+		var scene: Node = get_tree().current_scene
+		if scene == null:
+			return
+		_target_highlight = TargetHighlight.new()
+		scene.add_child(_target_highlight)
+	var farm := _find_farm_scene()
+	if farm == null or not _held_tool_acts_on_plot():
+		_target_highlight.hide_cell()
+		return
+	var facing: Vector2i = farm.get_facing_plot_coord(global_position, _get_direction_vector())
+	if facing.x < 0:
+		_target_highlight.hide_cell()
+		return
+	var origin_value: Variant = farm.get("PLOT_ORIGIN")
+	var spacing_value: Variant = farm.get("PLOT_SPACING")
+	if origin_value == null or spacing_value == null:
+		_target_highlight.hide_cell()
+		return
+	var origin: Vector2 = origin_value
+	var spacing: float = float(spacing_value)
+	var farm_root := farm as Node2D
+	if farm_root == null:
+		_target_highlight.hide_cell()
+		return
+	var center: Vector2 = farm_root.global_position + TargetHighlight.cell_center(origin, spacing, facing)
+	_target_highlight.show_cell(center, spacing)
 
 func is_breathing() -> bool:
 	return _breathing

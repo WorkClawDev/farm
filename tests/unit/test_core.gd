@@ -69,6 +69,7 @@ func _ready() -> void:
 	run_shop_dirt_path_charge_tests()
 	run_shop_ui_highlight_status_tests()
 	run_bed_prompt_facing_tests()
+	run_target_highlight_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -4938,3 +4939,49 @@ func run_bed_prompt_facing_tests() -> void:
 	assert_true(not outside_shown, "不在睡觉区时不显示睡觉气泡")
 	house.queue_free()
 	GameManager.player = saved_player
+
+func run_target_highlight_tests() -> void:
+	print("\n--- Target Highlight Tests ---")
+	var farm := Farm.new()
+	var origin := Vector2(640, 400)
+	var spacing := 64.0
+	var center := origin + Vector2(5, 3) * spacing
+	var down: Vector2i = farm.get_facing_plot_coord(center, Vector2(0, 1))
+	var up: Vector2i = farm.get_facing_plot_coord(center, Vector2(0, -1))
+	var right: Vector2i = farm.get_facing_plot_coord(center, Vector2(1, 0))
+	var left: Vector2i = farm.get_facing_plot_coord(center, Vector2(-1, 0))
+	assert_true(down == Vector2i(5, 4), "站在格 (5,3) 中心朝下，落点是 (5,4)")
+	assert_true(up == Vector2i(5, 2), "站在格 (5,3) 中心朝上，落点是 (5,2)")
+	assert_true(right == Vector2i(6, 3), "站在格 (5,3) 中心朝右，落点是 (6,3)")
+	assert_true(left == Vector2i(4, 3), "站在格 (5,3) 中心朝左，落点是 (4,3)")
+	var y3 := origin.y + 3.0 * spacing
+	var x5 := origin.x + 5.0 * spacing
+	var east_near: Vector2i = farm.get_facing_plot_coord(Vector2(x5 + 31.9, y3), Vector2(0, 1))
+	var west_near: Vector2i = farm.get_facing_plot_coord(Vector2(x5 - 31.9, y3), Vector2(0, 1))
+	var east_far: Vector2i = farm.get_facing_plot_coord(Vector2(x5 + 32.1, y3), Vector2(0, 1))
+	var east_edge: Vector2i = farm.get_facing_plot_coord(Vector2(x5 + 32.0, y3), Vector2(0, 1))
+	assert_true(east_near == Vector2i(5, 4), "格 5 中心偏东 31.9 朝下，落点仍是 (5,4)")
+	assert_true(west_near == Vector2i(5, 4), "格 5 中心偏西 31.9 朝下，落点仍是 (5,4)")
+	assert_true(east_far == Vector2i(6, 4), "格 5 中心偏东 32.1 朝下，落点是 (6,4)")
+	assert_true(east_edge.y == 4 and (east_edge.x == 5 or east_edge.x == 6), "格 5 中心恰好偏东 32 朝下，落在 (5,4) 或 (6,4)")
+	var south_near: Vector2i = farm.get_facing_plot_coord(Vector2(x5, y3 + 31.9), Vector2(1, 0))
+	var north_near: Vector2i = farm.get_facing_plot_coord(Vector2(x5, y3 - 31.9), Vector2(1, 0))
+	var south_far: Vector2i = farm.get_facing_plot_coord(Vector2(x5, y3 + 32.1), Vector2(1, 0))
+	assert_true(south_near.y == 3, "格 3 中心偏南 31.9 朝右，落点 y 是 3")
+	assert_true(north_near.y == 3, "格 3 中心偏北 31.9 朝右，落点 y 是 3")
+	assert_true(south_far.y == 4, "格 3 中心偏南 32.1 朝右，落点 y 是 4")
+	var corner := origin + Vector2(0, 0) * spacing
+	var out_left: Vector2i = farm.get_facing_plot_coord(corner, Vector2(-1, 0))
+	var out_up: Vector2i = farm.get_facing_plot_coord(corner, Vector2(0, -1))
+	assert_true(out_left == Vector2i(-1, -1), "站在格 (0,0) 朝左，目标在田外")
+	assert_true(out_up == Vector2i(-1, -1), "站在格 (0,0) 朝上，目标在田外")
+	var cell := TargetHighlight.cell_center(Vector2(640, 400), 64.0, Vector2i(5, 4))
+	assert_true(cell == Vector2(960, 656), "格子中心等于原点加坐标乘间距")
+	var mark := TargetHighlight.new()
+	mark.show_cell(Vector2(10, 20), 64.0)
+	assert_true(mark.visible, "show_cell 后高亮可见")
+	assert_true(mark.global_position == Vector2(10, 20), "show_cell 把高亮放在给定中心")
+	mark.hide_cell()
+	assert_true(not mark.visible, "hide_cell 后高亮不可见")
+	mark.free()
+	farm.free()
