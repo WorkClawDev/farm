@@ -4618,6 +4618,17 @@ class PickaxeWhiffFarm extends Node2D:
 		var result: Dictionary = logic.perform_farm_action(coord, tool_type)
 		return result
 
+class PickaxeSuppressedFarm extends Node2D:
+	var logic: Farm
+
+	func get_facing_plot_coord(world_position: Vector2, facing: Vector2) -> Vector2i:
+		return logic.get_facing_plot_coord(world_position, facing)
+
+	func get_standing_plot_coord(world_position: Vector2) -> Vector2i:
+		return logic.get_standing_plot_coord(world_position)
+
+	func perform_farm_action(coord: Vector2i, tool_type: ToolManager.ToolType) -> Dictionary:
+		return {"success": false, "message": ""}
 
 ## 镐子挥空：田格和网格外都只扣一次 Pickaxe.energy_cost。
 func run_pickaxe_whiff_stamina_tests() -> void:
@@ -4663,6 +4674,7 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 	player.current_direction = player.Direction.UP
 	player.velocity = Vector2.ZERO
 	var before_plot: float = StaminaManager.current_stamina
+	_unit_clear_toasts()
 	player._use_tool_on_target()
 	assert_true(
 		host.calls == 1
@@ -4672,6 +4684,7 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 			and int(FarmState.get_cell(plot).get("state", -1)) == state_before,
 		"镐子在田格挥空只扣一次 energy_cost"
 	)
+	assert_true(_unit_toast_has("没打中"), "镐子在田格挥空会弹「没打中」")
 
 	StaminaManager.set_stamina(40.0)
 	var calls_after_plot: int = host.calls
@@ -4679,6 +4692,7 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 	player.current_direction = player.Direction.LEFT
 	player.velocity = Vector2.ZERO
 	var before_out: float = StaminaManager.current_stamina
+	_unit_clear_toasts()
 	player._use_tool_on_target()
 	assert_true(
 		host.calls == calls_after_plot
@@ -4686,6 +4700,35 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 			and not is_equal_approx(StaminaManager.current_stamina, before_out - float(cost) * 2.0),
 		"镐子在网格外挥空只扣一次 energy_cost"
 	)
+	assert_true(_unit_toast_has("没打中"), "镐子在网格外挥空会弹「没打中」")
+
+	StaminaManager.set_stamina(0.0)
+	_unit_clear_toasts()
+	player.global_position = origin + Vector2(-2, 3) * spacing
+	player.current_direction = player.Direction.LEFT
+	player.velocity = Vector2.ZERO
+	player._use_tool_on_target()
+	assert_true(not _unit_toast_has("没打中"), "体力不足时不弹没打中")
+
+	var host2 := PickaxeSuppressedFarm.new()
+	host2.logic = logic
+	add_child(host2)
+	var player2 := (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	host2.add_child(player2)
+	player2.tool_manager.equip_tool(ToolManager.ToolType.PICKAXE)
+	StaminaManager.set_stamina(40.0)
+	_unit_clear_toasts()
+	player2.global_position = origin + Vector2(plot + Vector2i(0, 1)) * spacing
+	player2.current_direction = player2.Direction.UP
+	player2.velocity = Vector2.ZERO
+	var before_empty: float = StaminaManager.current_stamina
+	player2._use_tool_on_target()
+	assert_true(
+		is_equal_approx(StaminaManager.current_stamina, before_empty - float(cost)),
+		"message 为空的田格挥空照扣体力"
+	)
+	assert_true(not _unit_toast_has("没打中"), "message 为空的田格挥空不弹没打中")
+	host2.free()
 
 	_unit_clear_toasts()
 	GameManager.player = saved_player if is_instance_valid(saved_player) else null

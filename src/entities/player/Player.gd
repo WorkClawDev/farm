@@ -338,7 +338,7 @@ func _use_tool_on_target() -> void:
 				return
 			var action: Dictionary = farm.perform_farm_action(facing_coord, tool_manager.get_current_tool_type())
 			if pickaxe_whiff and not bool(action.get("success", false)) and str(action.get("message", "")) != "体力不足":
-				_spend_pickaxe_whiff()
+				_spend_pickaxe_whiff(str(action.get("message", "")) != "")
 			return
 		# BUG-9: 面向田地网格外（草地/土路，脚下不是杂物）时锄头要有提示。不翻地、不扣体力。其它工具仍走下面的探测。
 		if tool_manager.get_current_tool_type() == ToolManager.ToolType.HOE:
@@ -431,10 +431,12 @@ func _pickaxe_whiff_affordable() -> bool:
 	return StaminaManager.current_stamina >= float(cost)
 
 
-func _spend_pickaxe_whiff() -> void:
+func _spend_pickaxe_whiff(show_toast: bool = true) -> void:
 	var cost: int = _pickaxe_energy_cost()
 	if cost > 0:
 		StaminaManager.use_stamina(float(cost))
+	if show_toast:
+		UIManager.show_toast("没打中", {}, "info")
 
 ## BUG-21: villagers are solid, but when they crowd the player (three of them share
 ## the plaza target by the fountain) WASD looked dead. Like Stardew, pushing into a
