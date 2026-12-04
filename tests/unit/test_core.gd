@@ -72,6 +72,7 @@ func _ready() -> void:
 	run_target_highlight_tests()
 	run_ore_hint_facing_tests()
 	run_village_south_camera_tests()
+	run_house_no_swing_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -2868,6 +2869,79 @@ func run_village_south_camera_tests() -> void:
 	village_camera.free()
 	village_map.free()
 	print("  Village south camera: All tests completed")
+
+func run_house_no_swing_tests() -> void:
+	print("\n[House No Swing]")
+	var saved_player: Node2D = GameManager.player if is_instance_valid(GameManager.player) else null
+	var saved_stamina: float = StaminaManager.current_stamina
+	var outside: Node = Node.new()
+	add_child(outside)
+	var outdoor_player: Player = (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	add_child(outdoor_player)
+	var house: PlayerHouse = (load("res://src/world/maps/PlayerHouse.tscn") as PackedScene).instantiate() as PlayerHouse
+	add_child(house)
+	var house_player: Player = house.get_node("Player") as Player
+	assert_true(not outdoor_player._is_inside_player_house(outside), "室外节点不在农舍")
+	assert_true(not outdoor_player._is_inside_player_house(outdoor_player), "室外玩家不在农舍")
+	assert_true(house_player._is_inside_player_house(house_player), "农舍里的玩家算室内")
+	var original_tool: ToolManager = house_player.tool_manager
+	var tool: ToolManager = ToolManager.new()
+	tool.current_tool_type = ToolManager.ToolType.HOE
+	house_player.tool_manager = tool
+	StaminaManager.set_stamina(40.0)
+	var before_stamina: float = StaminaManager.current_stamina
+	var lock_before: int = house_player._tool_lock_until_msec
+	house_player._use_tool_on_target()
+	assert_true(is_equal_approx(StaminaManager.current_stamina, before_stamina), "农舍里使用工具不扣体力")
+	assert_true(house_player._tool_lock_until_msec == lock_before and not house_player.is_tool_locked(), "农舍里使用工具不进入挥动")
+	var bed: Rect2 = house._bed_rect()
+	var zone_node: CollisionShape2D = house.interaction_zones.get_node("BedZone/CollisionShape2D") as CollisionShape2D
+	var zone_shape: RectangleShape2D = zone_node.shape as RectangleShape2D
+	var zone: Rect2 = Rect2(zone_node.global_position - zone_shape.size * 0.5, zone_shape.size)
+	var mid_y: float = bed.get_center().y
+	var left30: Vector2 = Vector2(bed.position.x - 30.0, mid_y)
+	var right30: Vector2 = Vector2(bed.end.x + 30.0, mid_y)
+	var foot30: Vector2 = Vector2(bed.get_center().x, bed.end.y + 30.0)
+	var head20: Vector2 = Vector2(bed.get_center().x, bed.position.y - 20.0)
+	var side_pad: float = bed.position.x - zone.position.x
+	var right_pad: float = zone.end.x - bed.end.x
+	var foot_pad: float = zone.end.y - bed.end.y
+	assert_true(bed.size != Vector2.ZERO, "能取到床碰撞矩形")
+	assert_true(is_equal_approx(side_pad, 40.0) and is_equal_approx(right_pad, 40.0) and is_equal_approx(foot_pad, 40.0), "睡觉区左右和床尾保持 40")
+	assert_true(zone.has_point(left30) and zone.has_point(right30) and zone.has_point(foot30), "离床边约 30 的左、右、床尾仍在睡觉区内")
+	assert_true(not zone.has_point(head20), "床头上方不在睡觉区")
+	var facing: _FacingStub = _FacingStub.new()
+	house.add_child(facing)
+	house._in_bed_zone = true
+	facing.global_position = left30
+	facing.dir = Vector2.RIGHT
+	var left_prompt: bool = house._bed_prompt_available(facing)
+	facing.global_position = right30
+	facing.dir = Vector2.LEFT
+	var right_prompt: bool = house._bed_prompt_available(facing)
+	facing.global_position = foot30
+	facing.dir = Vector2.UP
+	var foot_prompt: bool = house._bed_prompt_available(facing)
+	assert_true(left_prompt and right_prompt and foot_prompt, "床左、右、床尾约 30 且面朝床时睡觉气泡可用")
+	facing.global_position = left30
+	facing.dir = Vector2.LEFT
+	var away_prompt: bool = house._bed_prompt_available(facing)
+	assert_true(not away_prompt, "床边背对床时睡觉气泡不可用")
+	house._in_bed_zone = false
+	var door: Vector2 = house.exit_area.global_position
+	facing.global_position = door
+	facing.dir = Vector2.UP
+	var far_prompt: bool = house._bed_prompt_available(facing)
+	assert_true(not zone.has_point(door) and not far_prompt, "门口离床很远，睡觉气泡不可用")
+	house_player.tool_manager = original_tool
+	tool.free()
+	outside.free()
+	outdoor_player.queue_free()
+	house.queue_free()
+	GameManager.player = saved_player if is_instance_valid(saved_player) else null
+	StaminaManager.set_stamina(saved_stamina)
+	print("  House no swing: All tests completed")
+
 
 ## Visible top-left is the limit clamp of (player + base offset - half the world view),
 ## which is what camera_offset_for leaves on screen after it shrinks the offset.

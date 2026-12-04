@@ -280,6 +280,21 @@ func _station_solid_covers_point(station: Node, point: Vector2) -> bool:
 	return Rect2(shape_node.global_position - half, rect.size).has_point(point)
 
 
+## 从 node 沿父节点查找：当前场景或玩家自己挂在农舍下，都算室内。
+func _is_inside_player_house(node: Node) -> bool:
+	var current: Node = node
+	while current != null:
+		if current is PlayerHouse:
+			return true
+		var script: Script = current.get_script() as Script
+		if script != null:
+			var path: String = str(script.resource_path)
+			if path.ends_with("/PlayerHouse.gd"):
+				return true
+		current = current.get_parent()
+	return false
+
+
 ## 使用工具与目标交互
 func _use_tool_on_target() -> void:
 	if tool_manager == null:
@@ -287,6 +302,11 @@ func _use_tool_on_target() -> void:
 
 	# 空手拿着食物：空格/交互回体力，不挥工具、不播种。
 	if try_eat_held_item() != Inventory.EAT_NOT_EDIBLE:
+		return
+
+	# 农舍里不挥工具、不扣体力、不播挥动。床和升级站仍走各自的交互。
+	var house_scene: Node = get_tree().current_scene
+	if _is_inside_player_house(house_scene) or _is_inside_player_house(self):
 		return
 
 	_play_use_feedback()
