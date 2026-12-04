@@ -175,6 +175,9 @@ func _draw_beach() -> void:
 	# Grass only farther inland (north), not the whole map.
 	_fill_tiles(TEX_GRASS, Rect2(-1400, -900, 4200, 500), TEX_GRASS2)
 	for x in range(-200, 900, 96):
+		# Exit gap: skip bushes at top-left -104 and -8 (centers -72 and 24).
+		if x == -104 or x == -8:
+			continue
 		_stamp(TEX_BUSH, Vector2(x, -80), Vector2(CELL, CELL))
 	_draw_shore_edge(SHORE_Y)
 

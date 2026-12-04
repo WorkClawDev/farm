@@ -75,6 +75,7 @@ func _ready() -> void:
 	run_house_no_swing_tests()
 	run_house_left_column_tests()
 	run_house_bed_collision_tests()
+	run_beach_bush_gap_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5352,3 +5353,34 @@ func run_ore_hint_facing_tests() -> void:
 	assert_true(Ore.hint_reach_facing(Vector2(0, 0), Vector2.RIGHT, 32.0), "站在矿石中心朝右：气泡亮")
 	assert_true(Ore.hint_reach_facing(Vector2(50, 0), Vector2.LEFT, 32.0), "十字形水平带内站在东边 50 处朝左：面向点 x=18 落进感应区，气泡亮")
 	print("  Ore hint facing: All tests completed")
+
+func run_beach_bush_gap_tests() -> void:
+	print("\n--- Beach Bush Gap Tests ---")
+	var packed: PackedScene = load("res://src/world/maps/Beach.tscn") as PackedScene
+	var beach: Node2D = packed.instantiate() as Node2D
+	var row: Node = beach.get_node_or_null("BushRow")
+	assert_true(row != null and row.get_node_or_null("BushW72") == null, "BushRow 下没有 BushW72")
+	var in_gap: bool = false
+	if row != null:
+		for child in row.get_children():
+			var body: StaticBody2D = child as StaticBody2D
+			if body == null:
+				continue
+			var shape_node: CollisionShape2D = body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if shape_node == null:
+				continue
+			var center_x: float = shape_node.position.x
+			var walker: Node = body
+			while walker != null and walker != beach:
+				var walker_2d: Node2D = walker as Node2D
+				if walker_2d != null:
+					center_x += walker_2d.position.x
+				walker = walker.get_parent()
+			if center_x >= -136.0 and center_x <= 88.0:
+				in_gap = true
+	assert_true(not in_gap, "灌木碰撞体中心 x 不落在 [-136, 88]")
+	assert_true(row != null and row.get_node_or_null("BushW168") != null, "BushW168 仍在缺口西侧")
+	assert_true(row != null and row.get_node_or_null("BushE120") != null, "BushE120 仍在缺口东侧")
+	assert_true(beach.get_node_or_null("ExitToVillage") != null, "ExitToVillage 存在")
+	beach.free()
+	print("  Beach bush gap: All tests completed")
