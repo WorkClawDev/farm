@@ -71,6 +71,7 @@ func _ready() -> void:
 	run_bed_prompt_facing_tests()
 	run_target_highlight_tests()
 	run_ore_hint_facing_tests()
+	run_village_south_camera_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -2847,6 +2848,26 @@ func run_bottom_hud_camera_tests() -> void:
 	beach_map.free()
 	print("  Bottom HUD camera: All tests completed")
 
+
+func run_village_south_camera_tests() -> void:
+	print("\n[Village South Camera]")
+	var viewport := Vector2(1280, 720)
+	var zoom := 0.75
+	var screen := viewport / zoom
+	var hud_top := viewport.y - 124.0
+	var base := Farm.CAMERA_BASE_OFFSET
+	var village_map := (load("res://src/world/maps/content/VillageMap.tscn") as PackedScene).instantiate() as EditableMap2D
+	var village_camera := Camera2D.new()
+	village_map.apply_camera_limits(village_camera)
+	village_camera.limit_bottom = Village.camera_limit_bottom_with_hud(village_camera.limit_bottom)
+	assert_true(village_camera.limit_bottom == 1144, "Village limit_bottom is 1144")
+	var limits := Farm.camera_limit_rect(village_camera)
+	_assert_bottom_row_above_hud("Village", Vector2(180, 960), limits, screen, zoom, hud_top, base)
+	_assert_bottom_row_above_hud("Village", Vector2(180, 940), limits, screen, zoom, hud_top, base)
+	assert_true(Village.camera_limit_bottom_with_hud(968) == 1144, "Village camera_limit_bottom_with_hud(968) is 1144")
+	village_camera.free()
+	village_map.free()
+	print("  Village south camera: All tests completed")
 
 ## Visible top-left is the limit clamp of (player + base offset - half the world view),
 ## which is what camera_offset_for leaves on screen after it shrinks the offset.

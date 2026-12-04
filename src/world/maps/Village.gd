@@ -76,13 +76,19 @@ func _ready() -> void:
 				player.global_position = player_spawn.global_position
 	AudioManager.update_location_bgm("village")
 
+static func camera_limit_bottom_with_hud(map_bottom: int) -> int:
+	return map_bottom + GameConstants.HUD_BOTTOM_CAMERA_MARGIN
+
 func _setup_map() -> void:
 	for issue in map_root.validate():
 		if issue.severity == MapValidationIssue.Severity.ERROR:
 			push_error("[VillageMap:%s] %s" % [issue.code, issue.message])
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player:
-		map_root.apply_camera_limits(player.get_node_or_null("Camera2D") as Camera2D)
+		var village_camera := player.get_node_or_null("Camera2D") as Camera2D
+		map_root.apply_camera_limits(village_camera)
+		if village_camera != null:
+			village_camera.limit_bottom = camera_limit_bottom_with_hud(village_camera.limit_bottom)
 	print("[Village] Authored map loaded: ", map_root.map_id)
 
 func _setup_tilemap() -> void:
