@@ -2854,22 +2854,65 @@ func run_bottom_hud_camera_tests() -> void:
 
 func run_village_south_camera_tests() -> void:
 	print("\n[Village South Camera]")
-	var viewport := Vector2(1280, 720)
-	var zoom := 0.75
-	var screen := viewport / zoom
-	var hud_top := viewport.y - 124.0
-	var base := Farm.CAMERA_BASE_OFFSET
-	var village_map := (load("res://src/world/maps/content/VillageMap.tscn") as PackedScene).instantiate() as EditableMap2D
-	var village_camera := Camera2D.new()
-	village_map.apply_camera_limits(village_camera)
-	village_camera.limit_bottom = Village.camera_limit_bottom_with_hud(village_camera.limit_bottom)
-	assert_true(village_camera.limit_bottom == 1144, "Village limit_bottom is 1144")
-	var limits := Farm.camera_limit_rect(village_camera)
-	_assert_bottom_row_above_hud("Village", Vector2(180, 960), limits, screen, zoom, hud_top, base)
-	_assert_bottom_row_above_hud("Village", Vector2(180, 940), limits, screen, zoom, hud_top, base)
+	var window_size: Vector2i = Vector2i(1280, 720)
+	var zoom: float = 0.75
+	var sub_viewport: SubViewport = SubViewport.new()
+	sub_viewport.size = window_size
+	add_child(sub_viewport)
+	var saved_player: Node2D = GameManager.player if is_instance_valid(GameManager.player) else null
+	var player: Player = (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	sub_viewport.add_child(player)
+	var camera: Camera2D = player.get_node("Camera2D") as Camera2D
+	var village_map: EditableMap2D = (load("res://src/world/maps/content/VillageMap.tscn") as PackedScene).instantiate() as EditableMap2D
+	village_map.apply_camera_limits(camera)
+	camera.limit_bottom = Village.camera_limit_bottom_with_hud(camera.limit_bottom)
+	assert_true(camera.limit_bottom == 1144, "Village limit_bottom is 1144")
 	assert_true(Village.camera_limit_bottom_with_hud(968) == 1144, "Village camera_limit_bottom_with_hud(968) is 1144")
-	village_camera.free()
+	assert_true(is_equal_approx(camera.zoom.x, zoom) and is_equal_approx(camera.zoom.y, zoom), "Village test uses the player Camera2D zoom 0.75")
+	assert_true(camera.offset.is_equal_approx(Vector2(0, -33)), "Player Camera2D offset starts at (0, -33)")
+	var feet_points: Array[Vector2] = [Vector2(180, 960), Vector2(180, 940)]
+	for feet_index in feet_points.size():
+		var feet: Vector2 = feet_points[feet_index]
+		player.global_position = feet
+		Village.apply_edge_camera_offset(player, camera)
+		camera.make_current()
+		camera.force_update_scroll()
+		var center: Vector2 = camera.get_screen_center_position()
+		var screen_bottom_y: float = center.y + (360.0 / zoom)
+		var gap_px: float = (screen_bottom_y - feet.y) * zoom
+		print("  VILLAGE_SOUTH_GAP feet=%s px=%.2f center=%s offset=%s" % [feet, gap_px, center, camera.offset])
+		assert_true(gap_px > 124.0, "Village feet %s are %.1f px above the screen bottom, past the 124 px HUD" % [feet, gap_px])
+	var north_feet: Vector2 = Vector2(180, -104)
+	player.global_position = north_feet
+	var base_offset: Vector2 = Vector2(0, -33)
+	camera.offset = base_offset
+	camera.make_current()
+	camera.force_update_scroll()
+	var sprite: Sprite2D = player.get_node("Sprite2D") as Sprite2D
+	var sprite_rect: Rect2 = sprite.get_rect()
+	var head_y: float = sprite.to_global(sprite_rect.position).y
+	var baseline_center: Vector2 = camera.get_screen_center_position()
+	var baseline_top_y: float = baseline_center.y - (360.0 / zoom)
+	var baseline_head_px: float = (head_y - baseline_top_y) * zoom
+	Village.apply_edge_camera_offset(player, camera)
+	camera.force_update_scroll()
+	var north_center: Vector2 = camera.get_screen_center_position()
+	var north_top_y: float = north_center.y - (360.0 / zoom)
+	var north_head_px: float = (head_y - north_top_y) * zoom
+	print("  VILLAGE_NORTH_HEAD feet=%s px=%.2f baseline=%.2f offset=%s" % [north_feet, north_head_px, baseline_head_px, camera.offset])
+	assert_true(camera.offset.is_equal_approx(base_offset), "Village north wall keeps Camera2D offset (0, -33), got %s" % camera.offset)
+	assert_true(north_head_px + 0.01 >= baseline_head_px, "Village north head gap %.2f px is not smaller than the Player.tscn offset gap %.2f px" % [north_head_px, baseline_head_px])
+	var side_points: Array[Vector2] = [Vector2(-108, 400), Vector2(1212, 400)]
+	for side_index in side_points.size():
+		var side_feet: Vector2 = side_points[side_index]
+		player.global_position = side_feet
+		Village.apply_edge_camera_offset(player, camera)
+		camera.force_update_scroll()
+		print("  VILLAGE_SIDE_OFFSET feet=%s offset=%s" % [side_feet, camera.offset])
+		assert_true(is_equal_approx(camera.offset.x, 0.0) and is_equal_approx(camera.offset.y, -33.0), "Village side %s keeps offset (0, -33), got %s" % [side_feet, camera.offset])
+	sub_viewport.free()
 	village_map.free()
+	GameManager.player = saved_player if is_instance_valid(saved_player) else null
 	print("  Village south camera: All tests completed")
 
 func run_house_no_swing_tests() -> void:

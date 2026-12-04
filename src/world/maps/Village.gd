@@ -79,6 +79,47 @@ func _ready() -> void:
 static func camera_limit_bottom_with_hud(map_bottom: int) -> int:
 	return map_bottom + GameConstants.HUD_BOTTOM_CAMERA_MARGIN
 
+func _process(_delta: float) -> void:
+	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
+	if player == null:
+		return
+	var camera: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
+	if camera == null:
+		return
+	apply_edge_camera_offset(player, camera)
+
+## South edge only. Mid-map stays on the Player.tscn offset (0, -33).
+## Against the bottom limit, offset.y eases from -33 toward 0 so the view
+## stops on that limit instead of sitting above it (south feet under the HUD).
+## North, east, and west keep (0, -33). Farm.camera_offset_for also pulls y
+## toward 0 on the top limit; that pull is not applied.
+static func apply_edge_camera_offset(player: Node2D, camera: Camera2D) -> void:
+	if player == null or camera == null or not camera.is_inside_tree():
+		return
+	var zoom: Vector2 = camera.zoom
+	if is_zero_approx(zoom.x) or is_zero_approx(zoom.y):
+		return
+	var view_px: Vector2 = camera.get_viewport().get_visible_rect().size
+	if view_px.x <= 1.0 or view_px.y <= 1.0:
+		return
+	var screen: Vector2 = Vector2(view_px.x / zoom.x, view_px.y / zoom.y)
+	var base: Vector2 = Farm.CAMERA_BASE_OFFSET
+	var limits: Rect2 = Farm.camera_limit_rect(camera)
+	var fitted: Vector2 = Farm.camera_offset_for(
+		player.global_position,
+		Rect2(),
+		limits,
+		screen,
+		base
+	)
+	var offset: Vector2 = base
+	var bottom_top: float = limits.end.y - screen.y
+	var unoffset_top: float = player.global_position.y - screen.y * 0.5
+	var south_bites: bool = limits.size.y > screen.y and unoffset_top > bottom_top
+	if south_bites and fitted.y > base.y:
+		offset.y = fitted.y
+	camera.offset = offset
+
 func _setup_map() -> void:
 	for issue in map_root.validate():
 		if issue.severity == MapValidationIssue.Severity.ERROR:
