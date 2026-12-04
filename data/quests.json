@@ -80,7 +80,7 @@
           "type": "talk_to",
           "target": "farmer",
           "required": 1,
-          "description": "与农夫交谈"
+          "description": "去村子西边找农夫·乔交谈"
         },
         {
           "type": "talk_to",

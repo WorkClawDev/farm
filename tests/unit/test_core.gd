@@ -3610,7 +3610,8 @@ func run_quest_tracker_feature_tests() -> void:
 	assert_true("收获1个防风草" not in tracker._objective.text, "接了村导后任务条不再停在收获防风草")
 	QuestSystem.set_objective_progress("village_introduction", 0, 1)
 	assert_true(tracker._title.text == "认识村民", "买到种子前的第一步完成后标题仍是认识村民")
-	assert_true("与农夫交谈" in tracker._objective.text, "当前目标改为未完成的第一项：与农夫交谈")
+	assert_true("农夫·乔" in tracker._objective.text, "当前目标改为未完成的第一项：农夫·乔")
+	assert_true("农夫·乔" in QuestSystem.get_objective_description("village_introduction", 1), "认识村民第二目标文案含农夫·乔")
 	assert_true("去找店主莉莉买种子" not in tracker._objective.text, "收起的任务条不再把已完成的买种子目标当成当前目标")
 	if tracker != null:
 		tracker.free()
