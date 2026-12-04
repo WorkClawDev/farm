@@ -3654,7 +3654,10 @@ func run_quest_tracker_feature_tests() -> void:
 	QuestSystem.set_objective_progress("village_introduction", 0, 1)
 	assert_true(tracker._title.text == "认识村民", "买到种子前的第一步完成后标题仍是认识村民")
 	assert_true("农夫·乔" in tracker._objective.text, "当前目标改为未完成的第一项：农夫·乔")
-	assert_true("农夫·乔" in QuestSystem.get_objective_description("village_introduction", 1), "认识村民第二目标文案含农夫·乔")
+	var farmer_desc: String = QuestSystem.get_objective_description("village_introduction", 1)
+	assert_true("村子西边" in farmer_desc and "农夫·乔" in farmer_desc, "认识村民第二目标缺词 村子西边=%s 农夫·乔=%s 文案=%s" % ["村子西边" in farmer_desc, "农夫·乔" in farmer_desc, farmer_desc])
+	var fisher_desc: String = QuestSystem.get_objective_description("village_introduction", 2)
+	assert_true("海滩" in fisher_desc and "杰克" in fisher_desc, "认识村民第三目标缺词 海滩=%s 杰克=%s 文案=%s" % ["海滩" in fisher_desc, "杰克" in fisher_desc, fisher_desc])
 	assert_true("去找店主莉莉买种子" not in tracker._objective.text, "收起的任务条不再把已完成的买种子目标当成当前目标")
 	if tracker != null:
 		tracker.free()

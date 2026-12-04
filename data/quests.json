@@ -86,7 +86,7 @@
           "type": "talk_to",
           "target": "fisherman",
           "required": 1,
-          "description": "与渔夫交谈"
+          "description": "去海滩找老渔夫·杰克交谈"
         }
       ],
       "rewards": {
