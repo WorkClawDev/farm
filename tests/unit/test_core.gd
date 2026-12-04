@@ -73,6 +73,7 @@ func _ready() -> void:
 	run_ore_hint_facing_tests()
 	run_village_south_camera_tests()
 	run_house_no_swing_tests()
+	run_house_left_column_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -2941,6 +2942,63 @@ func run_house_no_swing_tests() -> void:
 	GameManager.player = saved_player if is_instance_valid(saved_player) else null
 	StaminaManager.set_stamina(saved_stamina)
 	print("  House no swing: All tests completed")
+
+
+func run_house_left_column_tests() -> void:
+	print("\n[House Left Column]")
+	var packed: PackedScene = load("res://src/world/maps/content/PlayerHouseMap.tscn") as PackedScene
+	var map: Node2D = packed.instantiate() as Node2D
+	add_child(map)
+	var collision: Node = map.get_node_or_null("Collision")
+	assert_true(collision != null, "农舍地图有 Collision")
+	var rects: Array[Rect2] = []
+	var bed_bottom: float = -1.0
+	var wall_top: float = -1.0
+	if collision != null:
+		for child in collision.get_children():
+			var body: StaticBody2D = child as StaticBody2D
+			if body == null:
+				continue
+			var shape_node: CollisionShape2D = body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if shape_node == null:
+				continue
+			var rect_shape: RectangleShape2D = shape_node.shape as RectangleShape2D
+			if rect_shape == null:
+				continue
+			var center: Vector2 = body.position + shape_node.position
+			var rect: Rect2 = Rect2(center - rect_shape.size * 0.5, rect_shape.size)
+			rects.append(rect)
+			if body.name == "Bed":
+				bed_bottom = rect.end.y
+			elif body.name == "HouseBottomWallLeft":
+				wall_top = rect.position.y
+	var samples: Array[Vector2] = [Vector2(130, 314), Vector2(155, 314), Vector2(180, 314), Vector2(155, 280), Vector2(155, 350)]
+	for sample_index in samples.size():
+		var point: Vector2 = samples[sample_index]
+		var inside: bool = false
+		for rect_index in rects.size():
+			var rect: Rect2 = rects[rect_index]
+			if rect.has_point(point):
+				inside = true
+				break
+		assert_true(not inside, "左列 %s 不落在碰撞矩形里" % point)
+	assert_true(bed_bottom >= 0.0 and wall_top > bed_bottom, "能取到床下沿和下墙上沿")
+	var lane_hit: bool = false
+	var lane_x: float = 155.0
+	for rect_index in rects.size():
+		var lane_rect: Rect2 = rects[rect_index]
+		var overlaps_x: bool = lane_rect.position.x < lane_x and lane_rect.end.x > lane_x
+		if not overlaps_x:
+			continue
+		var y0: float = maxf(lane_rect.position.y, bed_bottom)
+		var y1: float = minf(lane_rect.end.y, wall_top)
+		if y1 > y0:
+			lane_hit = true
+			break
+	assert_true(not lane_hit, "x=155 从床下沿到下墙上沿没有碰撞矩形")
+	map.free()
+	print("  House left column: All tests completed")
+
 
 
 ## Visible top-left is the limit clamp of (player + base offset - half the world view),

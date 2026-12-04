@@ -128,9 +128,6 @@ size = Vector2(52, 32)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_xpgvo"]
 size = Vector2(38, 24)
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_52ar5"]
-size = Vector2(105, 98)
-
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_is1vl"]
 size = Vector2(115, 125)
 
@@ -264,15 +261,6 @@ preset = SubResource("Resource_phdtj")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/Chest" unique_id=1913955529]
 shape = SubResource("RectangleShape2D_xpgvo")
-
-[node name="Stove" type="StaticBody2D" parent="Collision" unique_id=1423840067]
-position = Vector2(152.5, 314)
-collision_mask = 0
-script = ExtResource("11_k8gbm")
-preset = SubResource("Resource_phdtj")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/Stove" unique_id=651416725]
-shape = SubResource("RectangleShape2D_52ar5")
 
 [node name="Fireplace" type="StaticBody2D" parent="Collision" unique_id=505118411]
 position = Vector2(602.5, 312.5)
