@@ -143,6 +143,9 @@ size = Vector2(48, 448)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8f00c"]
 size = Vector2(48, 448)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bedhd"]
+size = Vector2(46, 38)
+
 [node name="PlayerHouseMap" type="Node2D" unique_id=1432146992]
 position = Vector2(45, 50)
 script = ExtResource("1_jmpjt")
@@ -243,6 +246,15 @@ preset = SubResource("Resource_phdtj")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/Bed" unique_id=117109167]
 shape = SubResource("RectangleShape2D_idxjv")
+
+[node name="BedHead" type="StaticBody2D" parent="Collision"]
+position = Vector2(155, 91)
+collision_mask = 0
+script = ExtResource("11_k8gbm")
+preset = SubResource("Resource_phdtj")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/BedHead"]
+shape = SubResource("RectangleShape2D_bedhd")
 
 [node name="Table" type="StaticBody2D" parent="Collision" unique_id=235219394]
 position = Vector2(355, 134)

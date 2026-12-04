@@ -74,6 +74,7 @@ func _ready() -> void:
 	run_village_south_camera_tests()
 	run_house_no_swing_tests()
 	run_house_left_column_tests()
+	run_house_bed_collision_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -2999,6 +3000,107 @@ func run_house_left_column_tests() -> void:
 	map.free()
 	print("  House left column: All tests completed")
 
+
+func run_house_bed_collision_tests() -> void:
+	print("\n[House Bed Collision]")
+	# PlayerHouse.gd _setup_bed_sprite / _spawn_interior_sprite:
+	# BED_REGION 92x156, BED_DISPLAY_SCALE 0.5, centered sprite, foot at the bottom.
+	# BedPosition is (200, 200) on FurnitureContainer; both that node and PlayerHouse sit at the origin.
+	# World rect is Rect2(177, 122, 46, 78). Collision rects below are PlayerHouseMap-local.
+	var region_size: Vector2 = Vector2(92, 156)
+	var display_scale: float = 0.5
+	var display_size: Vector2 = region_size * display_scale
+	var feet_world: Vector2 = Vector2(200, 200)
+	var sprite_world: Rect2 = Rect2(feet_world.x - display_size.x * 0.5, feet_world.y - display_size.y, display_size.x, display_size.y)
+	var packed: PackedScene = load("res://src/world/maps/content/PlayerHouseMap.tscn") as PackedScene
+	var map: Node2D = packed.instantiate() as Node2D
+	var map_origin: Vector2 = map.position
+	add_child(map)
+	var sprite: Rect2 = Rect2(sprite_world.position - map_origin, sprite_world.size)
+	var collision: Node = map.get_node_or_null("Collision")
+	assert_true(collision != null, "农舍地图有 Collision")
+	assert_true(sprite_world.is_equal_approx(Rect2(177, 122, 46, 78)), "床精灵世界矩形是 (177, 122, 46, 78)")
+	var rects: Array[Rect2] = []
+	var bed_rect: Rect2 = Rect2()
+	var found_bed: bool = false
+	if collision != null:
+		for child in collision.get_children():
+			var body: StaticBody2D = child as StaticBody2D
+			if body == null:
+				continue
+			var shape_node: CollisionShape2D = body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if shape_node == null:
+				continue
+			var rect_shape: RectangleShape2D = shape_node.shape as RectangleShape2D
+			if rect_shape == null:
+				continue
+			var center: Vector2 = body.position + shape_node.position
+			var rect: Rect2 = Rect2(center - rect_shape.size * 0.5, rect_shape.size)
+			rects.append(rect)
+			if body.name == "Bed":
+				bed_rect = rect
+				found_bed = true
+	assert_true(found_bed, "能取到 Collision/Bed")
+	assert_true(bed_rect.size.is_equal_approx(Vector2(46, 40)), "Collision/Bed 大小仍是 (46, 40)")
+	assert_true(bed_rect.get_center().is_equal_approx(Vector2(155, 130)), "Collision/Bed 中心仍是 (155, 130)")
+	var head_y: float = sprite.position.y + sprite.size.y / 6.0
+	var mid_y: float = sprite.get_center().y
+	var foot_y: float = sprite.position.y + sprite.size.y * 5.0 / 6.0
+	var left_x: float = sprite.position.x + 8.0
+	var right_x: float = sprite.end.x - 8.0
+	var samples: Array[Vector2] = [
+		Vector2(left_x, head_y),
+		Vector2(right_x, head_y),
+		Vector2(left_x, mid_y),
+		Vector2(right_x, mid_y),
+		Vector2(left_x, foot_y),
+		Vector2(right_x, foot_y),
+	]
+	var sample_names: Array[String] = ["床头左", "床头右", "床中左", "床中右", "床尾左", "床尾右"]
+	for sample_index in samples.size():
+		var point: Vector2 = samples[sample_index]
+		var covered: bool = false
+		for rect_index in rects.size():
+			var cover_rect: Rect2 = rects[rect_index]
+			if cover_rect.has_point(point):
+				covered = true
+				break
+		assert_true(covered, "%s %s 被床碰撞盖住" % [sample_names[sample_index], point])
+	var side_y: float = bed_rect.get_center().y
+	var stand_points: Array[Vector2] = [
+		Vector2(bed_rect.position.x - 30.0, side_y),
+		Vector2(bed_rect.end.x + 30.0, side_y),
+		Vector2(bed_rect.get_center().x, bed_rect.end.y + 30.0),
+	]
+	var stand_names: Array[String] = ["床左 30", "床右 30", "床脚 30"]
+	for stand_index in stand_points.size():
+		var stand: Vector2 = stand_points[stand_index]
+		var blocked: bool = false
+		for rect_index in rects.size():
+			var stand_rect: Rect2 = rects[rect_index]
+			if stand_rect.has_point(stand):
+				blocked = true
+				break
+		assert_true(not blocked, "%s %s 不在碰撞里" % [stand_names[stand_index], stand])
+	var column_points: Array[Vector2] = [
+		Vector2(130, 280),
+		Vector2(155, 280),
+		Vector2(180, 280),
+		Vector2(130, 350),
+		Vector2(155, 350),
+		Vector2(180, 350),
+	]
+	for column_index in column_points.size():
+		var column_point: Vector2 = column_points[column_index]
+		var column_hit: bool = false
+		for rect_index in rects.size():
+			var column_rect: Rect2 = rects[rect_index]
+			if column_rect.has_point(column_point):
+				column_hit = true
+				break
+		assert_true(not column_hit, "左列 %s 没有碰撞" % column_point)
+	map.free()
+	print("  House bed collision: All tests completed")
 
 
 ## Visible top-left is the limit clamp of (player + base offset - half the world view),
