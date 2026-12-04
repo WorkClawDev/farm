@@ -30,7 +30,7 @@ script = ExtResource("1_beach")
 
 [node name="BeachMap" parent="." instance=ExtResource("4_map")]
 [node name="PlayerSpawn" parent="BeachMap/Markers"]
-position = Vector2(980, 788)
+position = Vector2(1076, 788)
 
 
 [node name="Background" type="ColorRect" parent="."]

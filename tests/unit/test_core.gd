@@ -76,6 +76,7 @@ func _ready() -> void:
 	run_house_left_column_tests()
 	run_house_bed_collision_tests()
 	run_beach_bush_gap_tests()
+	run_beach_spawn_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5384,3 +5385,51 @@ func run_beach_bush_gap_tests() -> void:
 	assert_true(beach.get_node_or_null("ExitToVillage") != null, "ExitToVillage 存在")
 	beach.free()
 	print("  Beach bush gap: All tests completed")
+
+func run_beach_spawn_tests() -> void:
+	print("\n--- Beach Spawn Tests ---")
+	var packed: PackedScene = load("res://src/world/maps/Beach.tscn") as PackedScene
+	var beach: Node2D = packed.instantiate() as Node2D
+	var spawn: Node2D = beach.get_node_or_null("BeachMap/Markers/PlayerSpawn") as Node2D
+	assert_true(spawn != null, "PlayerSpawn 存在")
+	var local_pos: Vector2 = Vector2.ZERO
+	if spawn != null:
+		local_pos = spawn.position
+		var walker: Node = spawn.get_parent()
+		while walker != null and walker != beach:
+			var walker_2d: Node2D = walker as Node2D
+			if walker_2d != null:
+				local_pos += walker_2d.position
+			walker = walker.get_parent()
+	assert_true(local_pos == Vector2(96, 28), "出生点局部坐标是向东 96 后的 (96, 28)")
+	var half_w: float = 14.0
+	var sign_left: float = -70.0 - half_w
+	var sign_right: float = 70.0 + half_w
+	assert_true(local_pos.x < sign_left or local_pos.x > sign_right, "出生点局部 x 不在牌子范围内（含玩家半宽 14）")
+	var spots: Node = beach.get_node_or_null("FishingSpots")
+	assert_true(spots != null, "FishingSpots 存在")
+	var spot_count: int = 0
+	if spots != null:
+		for child in spots.get_children():
+			var area: Area2D = child as Area2D
+			if area == null:
+				continue
+			var shape_node: CollisionShape2D = area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if shape_node == null:
+				continue
+			var circle: CircleShape2D = shape_node.shape as CircleShape2D
+			if circle == null:
+				continue
+			var spot_pos: Vector2 = area.position + shape_node.position
+			var parent: Node = area.get_parent()
+			while parent != null and parent != beach:
+				var parent_2d: Node2D = parent as Node2D
+				if parent_2d != null:
+					spot_pos += parent_2d.position
+				parent = parent.get_parent()
+			spot_count += 1
+			var dist: float = local_pos.distance_to(spot_pos)
+			assert_true(dist > circle.radius + half_w, "出生点离 %s 大于半径加半宽" % area.name)
+	assert_true(spot_count == 3, "三个钓鱼点都量过距离")
+	beach.free()
+	print("  Beach spawn: All tests completed")
