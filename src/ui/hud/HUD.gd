@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const FADED_ALPHA := 0.35
+
 var _root: Control
 var _info_panel: PanelContainer
 var _date_label: Label
@@ -217,3 +219,65 @@ func _unhandled_input(event: InputEvent) -> void:
 		UserSettings.set_value("ui", "hud_hidden", hidden)
 		UserSettings.save()
 		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player == null:
+		_restore_panel_alpha(_info_panel)
+		for child in get_children():
+			if child is QuestTracker:
+				_restore_panel_alpha(child as CanvasItem)
+		return
+	var feet_screen: Vector2 = get_viewport().get_canvas_transform() * player.global_position
+	var zoom := 1.0
+	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		zoom = camera.zoom.x
+	var player_rect := player_screen_rect(feet_screen, zoom)
+	var info_rect := Rect2()
+	if _info_panel != null:
+		info_rect = _info_panel.get_global_rect()
+	_fade_panel(_info_panel, info_rect, player_rect, delta)
+	for child in get_children():
+		if child is QuestTracker:
+			var tracker: QuestTracker = child as QuestTracker
+			if not tracker.is_visible_in_tree():
+				_restore_panel_alpha(tracker)
+			else:
+				_fade_panel(tracker, tracker.fade_rect(), player_rect, delta)
+
+
+static func panel_alpha_for(player_rect: Rect2, panel_rect: Rect2) -> float:
+	if player_rect.intersects(panel_rect):
+		return FADED_ALPHA
+	return 1.0
+
+
+static func player_screen_rect(feet_screen: Vector2, zoom: float) -> Rect2:
+	var width := 48.0 * zoom
+	var height := 90.0 * zoom
+	return Rect2(feet_screen.x - width * 0.5, feet_screen.y - height, width, height)
+
+
+func _restore_panel_alpha(panel: CanvasItem) -> void:
+	if panel == null:
+		return
+	panel.modulate.a = 1.0
+
+
+static func step_alpha(current: float, target: float, delta: float) -> float:
+	if absf(current - target) < 0.01:
+		return target
+	var weight := clampf(10.0 * delta, 0.0, 1.0)
+	var next := lerpf(current, target, weight)
+	if absf(next - target) < 0.01:
+		return target
+	return next
+
+
+func _fade_panel(panel: Control, panel_rect: Rect2, player_rect: Rect2, delta: float) -> void:
+	if panel == null:
+		return
+	var target := panel_alpha_for(player_rect, panel_rect)
+	panel.modulate.a = step_alpha(panel.modulate.a, target, delta)

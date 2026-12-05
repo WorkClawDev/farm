@@ -23,6 +23,19 @@ static func blocks_bar(tree_paused: bool, game_paused: bool, modal_open: bool, c
 	return tree_paused or game_paused or modal_open or center_open
 
 
+## Empty when the inner panel is missing or hidden. The root Control is taller than the bar.
+func fade_rect() -> Rect2:
+	if _panel == null or not _panel.visible:
+		return fade_rect_for(Rect2(), false)
+	return fade_rect_for(_panel.get_global_rect(), true)
+
+
+static func fade_rect_for(panel_rect: Rect2, panel_visible: bool) -> Rect2:
+	if not panel_visible:
+		return Rect2()
+	return panel_rect
+
+
 ## Active quests are oldest-first. The bar follows the most recently accepted
 ## quest instead of index 0. Numeric priority is the wrong key here: the farm
 ## tutorial is 100 and village_introduction is 95, so a priority sort stays on

@@ -1,5 +1,6 @@
 extends Node
 const DebugLaunchScript = preload("res://src/core/debug/DebugLaunch.gd")
+const HUDScript = preload("res://src/ui/hud/HUD.gd")
 
 ## Core Unit Tests - 核心系统单元测试
 ## 使用公共 API 进行测试
@@ -81,6 +82,7 @@ func _ready() -> void:
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
 	run_village_north_grass_stop_tests()
+	run_hud_panel_fade_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5623,6 +5625,46 @@ func run_village_north_grass_stop_tests() -> void:
 		assert_true(not has_error, "VillageMap.validate() 没有 Severity.ERROR")
 	village.free()
 	print("  Village north grass stop: All tests completed")
+
+func run_hud_panel_fade_tests() -> void:
+	print("\n--- HUD Panel Fade Tests ---")
+	var overlap_a := Rect2(0.0, 0.0, 40.0, 40.0)
+	var overlap_b := Rect2(10.0, 10.0, 40.0, 40.0)
+	var apart := Rect2(200.0, 200.0, 40.0, 40.0)
+	var hit := HUDScript.panel_alpha_for(overlap_a, overlap_b)
+	var clear := HUDScript.panel_alpha_for(overlap_a, apart)
+	assert_true(is_equal_approx(hit, 0.35), "人物框与面板相交时 alpha 为 0.35")
+	assert_true(is_equal_approx(clear, 1.0), "人物框与面板不相交时 alpha 为 1.0，走开后恢复")
+	var feet := Vector2(320.0, 180.0)
+	var zoom := 0.75
+	var body: Rect2 = HUDScript.player_screen_rect(feet, zoom)
+	assert_true(is_equal_approx(body.size.x, 48.0 * zoom) and is_equal_approx(body.size.y, 90.0 * zoom), "player_screen_rect 宽 48*zoom、高 90*zoom")
+	var bottom_mid := Vector2(body.position.x + body.size.x * 0.5, body.position.y + body.size.y)
+	assert_true(bottom_mid.is_equal_approx(feet), "player_screen_rect 底边中点在脚底屏幕坐标")
+	var info_panel := Rect2(900.0, 8.0, 360.0, 160.0)
+	var feet_in_panel := Vector2(1100.0, 90.0)
+	var standing: Rect2 = HUDScript.player_screen_rect(feet_in_panel, zoom)
+	assert_true(info_panel.encloses(standing), "人物框落在右上角面板矩形内")
+	var covered: float = HUDScript.panel_alpha_for(standing, info_panel)
+	assert_true(is_equal_approx(covered, 0.35), "右上角面板里的人物框 alpha 为 0.35")
+	var root_rect := Rect2(16.0, 70.0, 340.0, 170.0)
+	var quest_panel := Rect2(16.0, 70.0, 340.0, 90.0)
+	var body_below := Rect2(48.0, 200.0, 36.0, 30.0)
+	assert_true(root_rect.intersects(body_below) and not quest_panel.intersects(body_below), "y≈200 的人物框在根节点 340x170 内、在 _panel 下方")
+	var shown: Rect2 = QuestTracker.fade_rect_for(quest_panel, true)
+	var below_alpha: float = HUDScript.panel_alpha_for(body_below, shown)
+	assert_true(is_equal_approx(below_alpha, 1.0), "人物在 _panel 下方时 fade_rect 不算相交，alpha 为 1.0")
+	var hidden: Rect2 = QuestTracker.fade_rect_for(quest_panel, false)
+	assert_true(hidden == Rect2(), "fade_rect_for 在不可见时返回空矩形")
+	var hidden_alpha: float = HUDScript.panel_alpha_for(body_below, hidden)
+	assert_true(is_equal_approx(hidden_alpha, 1.0), "空矩形与人物框不相交，alpha 为 1.0")
+	var stepped: float = HUDScript.step_alpha(0.35, 1.0, 1.0)
+	assert_true(stepped == 1.0, "step_alpha(0.35, 1.0, 1.0) == 1.0")
+	var alpha := 0.35
+	for _step in 200:
+		alpha = HUDScript.step_alpha(alpha, 1.0, 0.016)
+	assert_true(alpha == 1.0, "从 0.35 用 delta 0.016 迭代 200 次后正好为 1.0")
+	print("  HUD panel fade: All tests completed")
 
 func run_quest_turnin_tests() -> void:
 	print("\n--- Quest Turn-in Tests ---")
