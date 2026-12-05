@@ -22,7 +22,7 @@ const NPC_BODY_OFFSET := Vector2(0, 4)
 const ARRIVALS := {
 	"Village/from_farm": Vector2(150, 300),
 	"Village/from_forest": Vector2(410, -20),
-	"Village/from_beach": Vector2(1110, 690),
+	"Village/from_beach": Vector2(1020, 690),
 	"Village/from_mine": Vector2(520, 880),
 	"Village/from_house": Vector2(470, 575),
 	"Forest/from_village": Vector2(440, 790),

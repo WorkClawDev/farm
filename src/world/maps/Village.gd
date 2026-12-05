@@ -37,6 +37,8 @@ const EXIT_SIGNS := {
 const EXIT_SIGN_OFFSETS := {
 	"ToMineArea": Vector2(0, -44),
 }
+## West of BeachSignBoard so returning from the beach is not covered by the sign.
+const FROM_BEACH_SPAWN := Vector2(1020, 690)
 
 # NPC管理器
 var npc_manager: NPCManager = null
@@ -63,7 +65,7 @@ func _ready() -> void:
 			# Arrive next to the exit you came through (BUG-32); the old mine spawn
 			# was inside the north-east building.
 			"from_beach":
-				player.global_position = Vector2(1110, 690)
+				player.global_position = FROM_BEACH_SPAWN
 			"from_forest":
 				player.global_position = Vector2(410, -20)
 			# East of SW building + Tree10 corridor (BUG-53); still above ToMineArea.

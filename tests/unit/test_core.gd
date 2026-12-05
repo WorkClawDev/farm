@@ -78,6 +78,7 @@ func _ready() -> void:
 	run_beach_bush_gap_tests()
 	run_beach_spawn_tests()
 	run_quest_turnin_tests()
+	run_village_beach_arrival_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5434,6 +5435,54 @@ func run_beach_spawn_tests() -> void:
 	assert_true(spot_count == 3, "三个钓鱼点都量过距离")
 	beach.free()
 	print("  Beach spawn: All tests completed")
+
+func run_village_beach_arrival_tests() -> void:
+	print("\n--- Village Beach Arrival Tests ---")
+	var spawn: Vector2 = Village.FROM_BEACH_SPAWN
+	var packed: PackedScene = load("res://src/world/maps/Village.tscn") as PackedScene
+	var village: Node2D = packed.instantiate() as Node2D
+	assert_true(village != null, "Village 场景可实例化")
+	if village == null:
+		print("  Village beach arrival: aborted")
+		return
+	var area: Area2D = village.get_node_or_null("TransitionAreas/ToBeachArea") as Area2D
+	assert_true(area != null, "ToBeachArea 存在")
+	var half_w: float = 14.0
+	if area != null:
+		var board: ColorRect = area.get_node_or_null("BeachSignBoard") as ColorRect
+		var post: ColorRect = area.get_node_or_null("BeachSignPost") as ColorRect
+		assert_true(board != null, "BeachSignBoard 存在")
+		assert_true(post != null, "BeachSignPost 存在")
+		if board != null:
+			var board_left: float = area.position.x + board.offset_left - half_w
+			var board_right: float = area.position.x + board.offset_right + half_w
+			var board_top: float = area.position.y + board.offset_top
+			var board_bottom: float = area.position.y + board.offset_bottom
+			var inside_board: bool = spawn.x >= board_left and spawn.x <= board_right and spawn.y >= board_top and spawn.y <= board_bottom
+			assert_true(not inside_board, "from_beach 落点不在 BeachSignBoard 内（左右各加半宽 14）")
+		if post != null:
+			var post_left: float = area.position.x + post.offset_left - half_w
+			var post_right: float = area.position.x + post.offset_right + half_w
+			var post_top: float = area.position.y + post.offset_top
+			var post_bottom: float = area.position.y + post.offset_bottom
+			var inside_post: bool = spawn.x >= post_left and spawn.x <= post_right and spawn.y >= post_top and spawn.y <= post_bottom
+			assert_true(not inside_post, "from_beach 落点不在 BeachSignPost 内（左右各加半宽 14）")
+		var shape_node: CollisionShape2D = area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		assert_true(shape_node != null, "ToBeachArea 碰撞形状存在")
+		if shape_node != null:
+			var rect_shape: RectangleShape2D = shape_node.shape as RectangleShape2D
+			assert_true(rect_shape != null, "ToBeachArea 碰撞是矩形")
+			if rect_shape != null:
+				var center: Vector2 = area.position + shape_node.position
+				var half_size: Vector2 = rect_shape.size * 0.5
+				var exit_left: float = center.x - half_size.x
+				var exit_right: float = center.x + half_size.x
+				var exit_top: float = center.y - half_size.y
+				var exit_bottom: float = center.y + half_size.y
+				var inside_exit: bool = spawn.x >= exit_left and spawn.x <= exit_right and spawn.y >= exit_top and spawn.y <= exit_bottom
+				assert_true(not inside_exit, "from_beach 落点在 ToBeachArea 碰撞矩形之外")
+	village.free()
+	print("  Village beach arrival: All tests completed")
 
 func run_quest_turnin_tests() -> void:
 	print("\n--- Quest Turn-in Tests ---")
