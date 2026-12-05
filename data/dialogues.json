@@ -567,6 +567,30 @@
           ]
         }
       }
+    },
+    "village_introduction": {
+      "id": "quest_village_introduction",
+      "trigger": "quest_turn_in",
+      "quest_id": "village_introduction",
+      "lines": [
+        {"speaker": "镇长·威廉", "text": "你把村里的人都认得了。"},
+        {"speaker": "镇长·威廉", "text": "这份谢礼请收下。"}
+      ],
+      "effects": [
+        {"type": "complete_quest", "quest_id": "village_introduction"}
+      ]
+    },
+    "tutorial_farming": {
+      "id": "quest_tutorial_farming",
+      "trigger": "quest_turn_in",
+      "quest_id": "tutorial_farming",
+      "lines": [
+        {"speaker": "镇长·威廉", "text": "田里的基本功夫，你已经学会了。"},
+        {"speaker": "镇长·威廉", "text": "去把奖励领走吧。"}
+      ],
+      "effects": [
+        {"type": "complete_quest", "quest_id": "tutorial_farming"}
+      ]
     }
   }
 }

@@ -4,6 +4,8 @@ class_name QuestTracker
 ## Center overlays (tool upgrade and anything else that opts in) join this group.
 ## A visible member hides the quest bar the same way a pause or UIManager modal does.
 const BLOCKER_GROUP := &"quest_bar_blockers"
+const TURN_IN_PROMPT_PREFIX := "去找 "
+const TURN_IN_PROMPT_SUFFIX := " 提交"
 
 var _panel: PanelContainer
 var _title: Label
@@ -50,6 +52,25 @@ static func first_incomplete_objective(objectives: Variant, progress: Variant) -
 		if current < required:
 			return index
 	return 0
+
+static func turn_in_prompt(quest_id: String, quest_giver: String, completed: bool) -> String:
+	if not completed:
+		return ""
+	if DialogueManager == null or not DialogueManager.has_method("has_turn_in_dialogue"):
+		return ""
+	if not DialogueManager.has_turn_in_dialogue(quest_id):
+		return ""
+	var giver_name := quest_giver
+	if QuestSystem:
+		var npc_data: Dictionary = QuestSystem.get_npc_data(quest_giver)
+		var looked_up := str(npc_data.get("name", ""))
+		if not looked_up.is_empty():
+			giver_name = looked_up
+	return TURN_IN_PROMPT_PREFIX + giver_name + TURN_IN_PROMPT_SUFFIX
+
+
+static func is_turn_in_prompt_line(line: String) -> bool:
+	return line.begins_with(TURN_IN_PROMPT_PREFIX) and line.ends_with(TURN_IN_PROMPT_SUFFIX)
 
 
 func _ready() -> void:
@@ -146,8 +167,35 @@ func _refresh() -> void:
 				current,
 				required,
 			]))
+		var completed := false
+		if QuestSystem:
+			completed = QuestSystem.get_quest_state(str(quest.id)) == QuestSystem.QuestState.COMPLETED
+		var hint := turn_in_prompt(str(quest.id), str(quest.quest_giver), completed)
+		if not hint.is_empty():
+			lines.append(hint)
 		_objective.text = "\n".join(lines)
+	else:
+		_strip_turn_in_prompt()
 	_sync_visible(has_quest)
+
+
+
+func _strip_turn_in_prompt() -> void:
+	if _objective == null or not _text_has_turn_in_prompt(_objective.text):
+		return
+	var kept: Array[String] = []
+	for line in _objective.text.split("\n"):
+		if is_turn_in_prompt_line(line):
+			continue
+		kept.append(line)
+	_objective.text = "\n".join(kept)
+
+
+func _text_has_turn_in_prompt(text: String) -> bool:
+	for line in text.split("\n"):
+		if is_turn_in_prompt_line(line):
+			return true
+	return false
 
 
 func _sync_visible(has_active_quest: bool) -> void:

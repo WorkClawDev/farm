@@ -12,6 +12,8 @@ signal effect_triggered(effect_type: String, effect_data: Dictionary)
 # 对话数据
 var _dialogue_data: Dictionary = {}
 var _npc_data: Dictionary = {}
+var _quest_dialogues: Dictionary = {}
+var _turn_in_effects: Array = []
 
 # 当前对话状态
 var _current_npc_id: String = ""
@@ -81,6 +83,7 @@ func _load_dialogue_data() -> void:
 		if parse_result == OK:
 			_dialogue_data = json.data.get("dialogues", {})
 			_npc_data = json.data.get("npcs", {})
+			_quest_dialogues = json.data.get("quest_dialogues", {})
 			print("[DialogueManager] Loaded dialogue data for ", _dialogue_data.size(), " NPCs")
 		else:
 			push_error("[DialogueManager] Failed to parse dialogue data: " + json.get_error_message())
@@ -109,6 +112,93 @@ func _disconnect_dialogue_box_signals() -> void:
 		if _dialogue_box.choice_selected.is_connected(_on_choice_selected):
 			_dialogue_box.choice_selected.disconnect(_on_choice_selected)
 
+
+func _completed_turn_in_dialogue(npc_id: String) -> Dictionary:
+	if QuestSystem == null:
+		return {}
+	if _unmet_intro_blocks_turn_in(npc_id):
+		return {}
+	for raw_quest_id in _quest_dialogues.keys():
+		var quest_id := str(raw_quest_id)
+		if not _is_turn_in_dialogue(quest_id):
+			continue
+		var quest: Variant = QuestSystem.get_quest(quest_id)
+		if quest == null:
+			continue
+		if str(quest.quest_giver) != npc_id:
+			continue
+		if QuestSystem.get_quest_state(quest_id) != QuestSystem.QuestState.COMPLETED:
+			continue
+		var found: Variant = _quest_dialogues[raw_quest_id]
+		if found is Dictionary:
+			return found as Dictionary
+	return {}
+
+
+func _unmet_intro_blocks_turn_in(npc_id: String) -> bool:
+	var met_flags: Array = _intro_met_flags(npc_id)
+	if met_flags.is_empty():
+		return false
+	for flag_key in met_flags:
+		if not bool(_player_flags.get(str(flag_key), false)):
+			return true
+	return false
+
+
+func _intro_met_flags(npc_id: String) -> Array:
+	var found: Array = []
+	_collect_met_flags(_dialogue_data.get(npc_id, {}), found)
+	return found
+
+
+func _collect_met_flags(value: Variant, found: Array) -> void:
+	if value is Dictionary:
+		var data: Dictionary = value as Dictionary
+		var flag_key := str(data.get("key", ""))
+		var kind := str(data.get("type", ""))
+		if flag_key.begins_with("met_") and (kind == "flag" or kind == "set_flag") and not found.has(flag_key):
+			found.append(flag_key)
+		for child in data.values():
+			_collect_met_flags(child, found)
+	elif value is Array:
+		for child in value:
+			_collect_met_flags(child, found)
+
+
+func _is_turn_in_dialogue(quest_id: String) -> bool:
+	var raw: Variant = _quest_dialogues.get(quest_id, {})
+	if not raw is Dictionary:
+		return false
+	var dialogue: Dictionary = raw as Dictionary
+	if str(dialogue.get("trigger", "")) != "quest_turn_in":
+		return false
+	var raw_effects: Variant = dialogue.get("effects", [])
+	if not raw_effects is Array:
+		return false
+	var effects: Array = raw_effects
+	for effect in effects:
+		if not effect is Dictionary:
+			continue
+		var effect_data: Dictionary = effect
+		if str(effect_data.get("type", "")) == "complete_quest" and str(effect_data.get("quest_id", "")) == quest_id:
+			return true
+	return false
+
+
+func has_turn_in_dialogue(quest_id: String) -> bool:
+	return _is_turn_in_dialogue(quest_id)
+
+
+func _turn_in_effects_for(dialogue: Dictionary) -> Array:
+	var quest_id := str(dialogue.get("quest_id", ""))
+	if quest_id.is_empty() or not _is_turn_in_dialogue(quest_id):
+		return []
+	var effects: Variant = dialogue.get("effects", [])
+	if effects is Array:
+		return (effects as Array).duplicate()
+	return []
+
+
 ## 开始与 NPC 对话
 func start_dialogue(npc_id: String, dialogue_key: String = "") -> bool:
 	if _is_in_dialogue:
@@ -121,7 +211,11 @@ func start_dialogue(npc_id: String, dialogue_key: String = "") -> bool:
 		return false
 
 	# 查找合适的对话
-	var dialogue = _find_dialogue(source_npc_id, dialogue_key)
+	var dialogue: Dictionary = {}
+	if dialogue_key == "":
+		dialogue = _completed_turn_in_dialogue(source_npc_id)
+	if dialogue.is_empty():
+		dialogue = _find_dialogue(source_npc_id, dialogue_key)
 	if dialogue.is_empty():
 		push_warning("[DialogueManager] No valid dialogue found for: " + npc_id)
 		return false
@@ -137,6 +231,7 @@ func start_dialogue(npc_id: String, dialogue_key: String = "") -> bool:
 	_current_branch = ""
 	_current_line_index = 0
 	_is_in_dialogue = true
+	_turn_in_effects = _turn_in_effects_for(dialogue)
 
 	# 获取 NPC 名称
 	var npc_name = _get_npc_name(source_npc_id)
@@ -267,10 +362,14 @@ func _on_dialogue_finished() -> void:
 		return
 	_resume_dialogue_clock()
 
+	var turn_in_effects: Array = _turn_in_effects.duplicate()
+	_turn_in_effects = []
 	var npc_id = _current_npc_id
 	_is_in_dialogue = false
 	_current_npc_id = ""
 	_current_dialogue_id = ""
+	if not turn_in_effects.is_empty():
+		_trigger_effects(turn_in_effects)
 
 	dialogue_ended.emit(npc_id)
 	if EventBus:
@@ -504,6 +603,7 @@ func reset() -> void:
 	_current_branch = ""
 	_current_line_index = 0
 	_is_in_dialogue = false
+	_turn_in_effects = []
 	if _dialogue_box:
 		_dialogue_box.hide_dialogue()
 

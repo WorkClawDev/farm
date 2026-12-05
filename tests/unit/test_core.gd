@@ -77,6 +77,7 @@ func _ready() -> void:
 	run_house_bed_collision_tests()
 	run_beach_bush_gap_tests()
 	run_beach_spawn_tests()
+	run_quest_turnin_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5433,3 +5434,216 @@ func run_beach_spawn_tests() -> void:
 	assert_true(spot_count == 3, "三个钓鱼点都量过距离")
 	beach.free()
 	print("  Beach spawn: All tests completed")
+
+func run_quest_turnin_tests() -> void:
+	print("\n--- Quest Turn-in Tests ---")
+	var quest_snap: Dictionary = QuestSystem.save_state()
+	var money_snap: int = MoneySystem.get_money()
+	var inv_snap: Dictionary = Inventory.save_state()
+	var pause_count_snap: int = TimeManager._pause_count
+	var paused_snap: bool = TimeManager.is_paused
+	var dialogue_snap: Dictionary = DialogueManager.save_state()
+	_quest_turnin_intro_gate_case("village_introduction")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_intro_gate_case("tutorial_farming")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_reward_case("village_introduction")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_reward_case("tutorial_farming")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_save_case("village_introduction")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_save_case("tutorial_farming")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_no_dialogue_case()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	print("  Quest turn-in: All tests completed")
+
+
+func _quest_turnin_restore(quest_snap: Dictionary, money_snap: int, inv_snap: Dictionary, pause_count_snap: int, paused_snap: bool, dialogue_snap: Dictionary) -> void:
+	if DialogueManager.is_in_dialogue():
+		DialogueManager.force_end_dialogue()
+	QuestSystem.load_state(quest_snap)
+	Inventory.load_state(inv_snap)
+	MoneySystem.set_money(money_snap)
+	TimeManager._pause_count = pause_count_snap
+	TimeManager.is_paused = paused_snap
+	DialogueManager.load_state(dialogue_snap)
+
+
+func _quest_turnin_reach(quest_id: String) -> void:
+	QuestSystem.reset()
+	QuestSystem.unlock_quest(quest_id)
+	var accepted: bool = QuestSystem.accept_quest(quest_id)
+	assert_true(accepted, "接受 %s" % quest_id)
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var objectives: Array = quest.objectives as Array
+	for index in range(objectives.size()):
+		var objective: Dictionary = objectives[index]
+		var required: int = int(objective.get("required", 1))
+		QuestSystem.set_objective_progress(quest_id, index, required)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.COMPLETED, "%s 完成到 COMPLETED" % quest_id)
+
+
+func _quest_turnin_play(quest_id: String) -> void:
+	DialogueManager.set_flag("met_mayor", true)
+	var dialogue: Dictionary = DialogueManager._quest_dialogues[quest_id]
+	var dialogue_id: String = str(dialogue.get("id", ""))
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "%s 找镇长开始交付对话" % quest_id)
+	if started:
+		assert_true(DialogueManager._current_dialogue_id == dialogue_id, "%s 播的是交付对话" % quest_id)
+		DialogueManager.force_end_dialogue()
+
+
+func _quest_turnin_reward_case(quest_id: String) -> void:
+	_quest_turnin_reach(quest_id)
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var rewards: Dictionary = quest.rewards as Dictionary
+	var reward_money: int = int(rewards.get("money", 0))
+	assert_true(reward_money > 0, "%s rewards.money 从任务数据读到正数" % quest_id)
+	var tracker: QuestTracker = load("res://src/ui/hud/QuestTracker.tscn").instantiate() as QuestTracker
+	add_child(tracker)
+	var prompt := "去找 镇长·威廉 提交"
+	assert_true(prompt in tracker._objective.text, "%s COMPLETED 文案含去找 镇长·威廉 提交" % quest_id)
+	var before: int = MoneySystem.get_money()
+	_quest_turnin_play(quest_id)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 变为 TURNED_IN" % quest_id)
+	assert_true(MoneySystem.get_money() == before + reward_money, "%s 金钱增加等于 rewards.money (%d)" % [quest_id, reward_money])
+	tracker._refresh()
+	assert_true(not ("去找 镇长·威廉 提交" in tracker._objective.text), "%s TURNED_IN 后不含去找 镇长·威廉 提交" % quest_id)
+	assert_true(not _quest_text_has_turn_in_prompt(tracker._objective.text), "%s TURNED_IN 后不含提交提示" % quest_id)
+	var after: int = MoneySystem.get_money()
+	var effects_value: Variant = DialogueManager._quest_dialogues[quest_id].get("effects", [])
+	var effects: Array = effects_value
+	DialogueManager._trigger_effects(effects)
+	assert_true(MoneySystem.get_money() == after, "%s 再次触发 complete_quest 金币不再增加" % quest_id)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 再次触发仍是 TURNED_IN" % quest_id)
+	var replay: bool = DialogueManager.start_dialogue("mayor")
+	if replay:
+		var turn_in_id: String = str(DialogueManager._quest_dialogues[quest_id].get("id", ""))
+		assert_true(DialogueManager._current_dialogue_id != turn_in_id, "%s 已提交后再对话不是交付" % quest_id)
+		DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == after, "%s 再对话不再发钱" % quest_id)
+	tracker.free()
+
+
+func _quest_turnin_save_case(quest_id: String) -> void:
+	_quest_turnin_reach(quest_id)
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var rewards: Dictionary = quest.rewards as Dictionary
+	var reward_money: int = int(rewards.get("money", 0))
+	var saved_completed: Dictionary = QuestSystem.save_state()
+	var money_at_completed: int = MoneySystem.get_money()
+	QuestSystem.reset()
+	QuestSystem.load_state(saved_completed)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.COMPLETED, "%s 读档后仍是 COMPLETED" % quest_id)
+	_quest_turnin_play(quest_id)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 读档后可以交付" % quest_id)
+	assert_true(MoneySystem.get_money() == money_at_completed + reward_money, "%s 读档交付金钱只增加一次" % quest_id)
+	var saved_turned: Dictionary = QuestSystem.save_state()
+	var money_after: int = MoneySystem.get_money()
+	QuestSystem.reset()
+	QuestSystem.load_state(saved_turned)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 读档后仍是 TURNED_IN" % quest_id)
+	var effects_value: Variant = DialogueManager._quest_dialogues[quest_id].get("effects", [])
+	var effects: Array = effects_value
+	DialogueManager._trigger_effects(effects)
+	assert_true(MoneySystem.get_money() == money_after, "%s TURNED_IN 读档后再触发不发奖" % quest_id)
+	var replay: bool = DialogueManager.start_dialogue("mayor")
+	if replay:
+		DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == money_after, "%s TURNED_IN 读档后再对话不发奖" % quest_id)
+
+
+func _quest_turnin_load_only(quest_id: String) -> void:
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var objectives: Array = quest.objectives as Array
+	var progress_values: Array = []
+	for objective_value in objectives:
+		var objective: Dictionary = objective_value
+		progress_values.append(int(objective.get("required", 1)))
+	QuestSystem.load_state({
+		"progress": {
+			quest_id: {
+				"state": int(QuestSystem.QuestState.COMPLETED),
+				"objective_progress": progress_values,
+				"start_day": 1,
+				"start_season": 0,
+				"start_year": 1,
+			},
+		},
+		"active_quests": [quest_id],
+		"completed_quests": [],
+		"player_xp": 0,
+		"player_level": 1,
+	})
+
+
+
+func _quest_turnin_intro_gate_case(quest_id: String) -> void:
+	_quest_turnin_reach(quest_id)
+	DialogueManager._player_flags.erase("met_mayor")
+	var turn_in_id := str(DialogueManager._quest_dialogues[quest_id].get("id", ""))
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "%s 未见过镇长仍能开始对话" % quest_id)
+	if started:
+		assert_true(DialogueManager._current_dialogue_id == "mayor_first_meeting", "%s 未见过镇长先走首次见面" % quest_id)
+		var meeting: Dictionary = DialogueManager._dialogue_data["mayor"]["first_meeting"]
+		var meeting_lines: Array = meeting.get("lines", [])
+		var choice_line := 0
+		for line_index in range(meeting_lines.size()):
+			var meeting_line: Variant = meeting_lines[line_index]
+			if meeting_line is Dictionary and (meeting_line as Dictionary).has("choices"):
+				choice_line = line_index
+				break
+		DialogueManager._current_line_index = choice_line
+		if DialogueManager._dialogue_box:
+			DialogueManager._dialogue_box.current_line_index = choice_line
+		DialogueManager._on_choice_selected(0)
+		assert_true(bool(DialogueManager._player_flags.get("met_mayor", false)), "%s 首次见面把 met_mayor 设上" % quest_id)
+		DialogueManager.force_end_dialogue()
+	var again: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(again, "%s 见过镇长后可以再对话" % quest_id)
+	if again:
+		assert_true(DialogueManager._current_dialogue_id == turn_in_id, "%s 下一次对话才走交付" % quest_id)
+		DialogueManager.force_end_dialogue()
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 第二次对话完成交付" % quest_id)
+	_quest_turnin_reach(quest_id)
+	DialogueManager.set_flag("met_mayor", true)
+	var direct: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(direct, "%s 已见过镇长可以直接对话" % quest_id)
+	if direct:
+		assert_true(DialogueManager._current_dialogue_id == turn_in_id, "%s 已见过镇长直接交付" % quest_id)
+		DialogueManager.force_end_dialogue()
+
+
+func _quest_text_has_turn_in_prompt(text: String) -> bool:
+	for line in text.split("\n"):
+		if line.begins_with(QuestTracker.TURN_IN_PROMPT_PREFIX) and line.ends_with(QuestTracker.TURN_IN_PROMPT_SUFFIX):
+			return true
+	return false
+
+
+func _quest_turnin_no_dialogue_case() -> void:
+	QuestSystem.reset()
+	_quest_turnin_load_only("fisherman_catch")
+	var tracker: QuestTracker = load("res://src/ui/hud/QuestTracker.tscn").instantiate() as QuestTracker
+	add_child(tracker)
+	assert_true(QuestSystem.get_quest_state("fisherman_catch") == QuestSystem.QuestState.COMPLETED, "fisherman_catch 处于 COMPLETED")
+	assert_true(not ("去找 镇长·威廉 提交" in tracker._objective.text), "没有交付对话的任务不含去找 镇长·威廉 提交")
+	assert_true(not _quest_text_has_turn_in_prompt(tracker._objective.text), "没有交付对话的任务不含提交提示")
+	tracker.free()
+	_quest_turnin_load_only("first_harvest")
+	var tracker_harvest: QuestTracker = load("res://src/ui/hud/QuestTracker.tscn").instantiate() as QuestTracker
+	add_child(tracker_harvest)
+	assert_true(not ("去找 镇长·威廉 提交" in tracker_harvest._objective.text), "quest_start 的 first_harvest 不含去找 镇长·威廉 提交")
+	assert_true(not _quest_text_has_turn_in_prompt(tracker_harvest._objective.text), "quest_start 的 first_harvest 不含提交提示")
+	var money_before: int = MoneySystem.get_money()
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	if started:
+		assert_true(DialogueManager._current_dialogue_id != "quest_first_harvest", "找镇长不播放 first_harvest")
+		DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == money_before, "first_harvest 对话不发奖")
+	assert_true(QuestSystem.get_quest_state("first_harvest") == QuestSystem.QuestState.COMPLETED, "first_harvest 仍是 COMPLETED")
+	tracker_harvest.free()
