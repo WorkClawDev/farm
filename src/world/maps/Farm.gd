@@ -48,8 +48,6 @@ var _village_exit: Area2D
 var actor_layer: Node2D
 var _player_at_house_door: Player = null
 var _entering_house := false
-## Farm ores tracked so a depleted node can be snapshotted on the way out.
-var _tracked_farm_ores: Array[Ore] = []
 ## pave1b 玩家自铺土路：地面层容器 + 每格一个 Sprite2D。
 var _path_layer: Node2D
 var _path_sprites: Dictionary = {}
@@ -716,7 +714,6 @@ func _depth_sorted_objects() -> Array[CanvasItem]:
 
 ## 挖碎的农场矿石从 FarmState 里认。节点摘掉，碰撞、提示、血条一起走。
 func _apply_persisted_farm_ores() -> void:
-	_tracked_farm_ores.clear()
 	if layout_root == null:
 		return
 	var remove_nodes: Array[Node] = []
@@ -738,9 +735,16 @@ func _apply_persisted_farm_ores() -> void:
 		var depleted_callback := _on_farm_ore_depleted.bind(ore_id)
 		if not ore.ore_depleted.is_connected(depleted_callback):
 			ore.ore_depleted.connect(depleted_callback)
-		_tracked_farm_ores.append(ore)
+		var health_callback := _on_farm_ore_health_changed.bind(ore_id)
+		if not ore.ore_health_changed.is_connected(health_callback):
+			ore.ore_health_changed.connect(health_callback)
 	for node in remove_nodes:
 		_remove_farm_ore(node)
+
+
+func _on_farm_ore_health_changed(current: int, maximum: int, ore_id: String) -> void:
+	# 存档直接读取 FarmState，不要在旧场景退出时覆盖读档或新档数据。
+	FarmState.note_farm_ore_health(ore_id, current, maximum)
 
 
 func _on_farm_ore_depleted(ore_id: String) -> void:
@@ -1090,17 +1094,6 @@ func _rebuild_player_paths() -> void:
 		var placed = _path_sprites.get(cell)
 		if placed is Sprite2D and is_instance_valid(placed):
 			(placed as Sprite2D).region_rect = _pick_path_tile(cell)
-
-
-func _exit_tree() -> void:
-	for ore in _tracked_farm_ores:
-		if not is_instance_valid(ore):
-			continue
-		var ore_id := str(ore.name)
-		if ore.is_depleted():
-			FarmState.note_farm_ore_depleted(ore_id)
-		else:
-			FarmState.note_farm_ore_health(ore_id, ore.current_health, ore.max_health)
 
 
 func _extend_sky_for_house_follow() -> void:

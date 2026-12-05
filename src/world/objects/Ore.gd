@@ -7,6 +7,7 @@ class_name Ore
 # 信号
 signal ore_mined(ore_type: String, quantity: int, quality: int)
 signal ore_depleted
+signal ore_health_changed(current: int, maximum: int)
 signal ore_respawned
 
 # 矿石类型枚举
@@ -246,6 +247,7 @@ func take_damage(amount: int) -> Dictionary:
 	if current_health <= 0:
 		return _on_destroyed()
 
+	ore_health_changed.emit(current_health, max_health)
 	return {
 		"destroyed": false,
 		"current_health": current_health,

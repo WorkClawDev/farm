@@ -78,6 +78,7 @@ func _ready() -> void:
 	await _exercise_opening_debris()
 	await _exercise_house_bed_path()
 	await _exercise_overnight_settlement()
+	await _exercise_farm_ore_save_slots()
 	_finish()
 
 
@@ -1138,6 +1139,99 @@ func _exercise_farm_ore_persistence() -> void:
 	FarmState.reset()
 	Inventory.reset_with_starter_items()
 	GameManager.current_spawn_point = saved_spawn
+
+
+## Use the game's scene transitions and real save files, without touching player saves.
+func _exercise_farm_ore_save_slots() -> void:
+	print("------------------------------------------------------------")
+	print("农场矿石：原地保存、直接读档、直接开新档")
+	var tree := get_tree()
+	var previous_dir := SaveManager.save_dir
+	var previous_slot := SaveManager.get_current_slot()
+	var previous_play_time := SaveManager.get_play_time()
+	var previous_spawn := GameManager.current_spawn_point
+	var previous_state := GameManager.current_state
+	var previous_active := GameManager.is_game_active
+	var previous_player := GameManager.player
+	var previous_pause := tree.paused
+	var tmp_dir := "user://farm_ore_test_saves_%d/" % Time.get_ticks_usec()
+	SaveManager.save_dir = tmp_dir
+
+	# Let real scene changes unload each farm without unloading the test runner.
+	tree.current_scene = null
+	await _exercise_farm_ore_slot_transitions(tree)
+	var final_farm := tree.current_scene
+	tree.current_scene = self
+	if is_instance_valid(final_farm):
+		final_farm.queue_free()
+		await tree.process_frame
+
+	for slot in range(SaveManager.MAX_SAVE_SLOTS):
+		if SaveManager.has_save(slot):
+			SaveManager.delete_save(slot)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_dir))
+	SaveManager.save_dir = previous_dir
+	SaveManager.reset_session(previous_slot)
+	SaveManager._play_time = previous_play_time
+	GameManager.current_spawn_point = previous_spawn
+	GameManager.current_state = previous_state
+	GameManager.is_game_active = previous_active
+	GameManager.player = previous_player if is_instance_valid(previous_player) else null
+	tree.paused = previous_pause
+
+
+func _exercise_farm_ore_slot_transitions(tree: SceneTree) -> void:
+	await GameManager.start_new_game(0)
+	var farm := tree.current_scene as Farm
+	var north := farm.find_child("OreNorth", true, false) as Ore if farm != null else null
+	var south := farm.find_child("OreSouth", true, false) as Ore if farm != null else null
+	_record("矿石测试的初始档和两块矿石都存在", SaveManager.has_save(0) and north != null and south != null)
+	if not SaveManager.has_save(0) or north == null or south == null:
+		return
+
+	south.take_damage(1)
+	var remaining_hp := south.current_health
+	var saved := GameManager.save_game(1)
+	var damaged_snapshot := SaveManager.load_snapshot(1) if saved else {}
+	var damaged_ores: Dictionary = damaged_snapshot.get("farm", {}).get("farm_ores", {})
+	_record(
+		"不离开农场就保存时，存档记录 OreSouth 的剩余血量",
+		saved and remaining_hp > 0 and remaining_hp < south.max_health
+			and int(damaged_ores.get("OreSouth", {}).get("current_health", -1)) == remaining_hp
+	)
+
+	north.take_damage(north.current_health)
+	var loaded := await GameManager.load_game(0)
+	farm = tree.current_scene as Farm
+	north = farm.find_child("OreNorth", true, false) as Ore if farm != null else null
+	south = farm.find_child("OreSouth", true, false) as Ore if farm != null else null
+	_record(
+		"从农场直接读挖矿前的存档，两块矿石都恢复满血",
+		loaded and north != null and north.current_health == north.max_health
+			and south != null and south.current_health == south.max_health
+	)
+
+	loaded = await GameManager.load_game(1) if saved else false
+	farm = tree.current_scene as Farm
+	north = farm.find_child("OreNorth", true, false) as Ore if farm != null else null
+	south = farm.find_child("OreSouth", true, false) as Ore if farm != null else null
+	_record("直接读受伤存档时恢复剩余血量", loaded and south != null and south.current_health == remaining_hp)
+	if north == null or south == null:
+		return
+	north.take_damage(north.current_health)
+
+	await GameManager.start_new_game(2)
+	farm = tree.current_scene as Farm
+	north = farm.find_child("OreNorth", true, false) as Ore if farm != null else null
+	south = farm.find_child("OreSouth", true, false) as Ore if farm != null else null
+	var new_snapshot := SaveManager.load_snapshot(2)
+	var new_ores: Dictionary = new_snapshot.get("farm", {}).get("farm_ores", {})
+	_record(
+		"从农场直接开新档，矿石满血且新存档没有继承旧矿石状态",
+		not new_snapshot.is_empty() and not new_ores.has("OreNorth") and not new_ores.has("OreSouth")
+			and north != null and north.current_health == north.max_health
+			and south != null and south.current_health == south.max_health
+	)
 
 
 func _exercise_watering_can() -> void:
