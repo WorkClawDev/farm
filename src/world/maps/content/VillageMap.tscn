@@ -175,6 +175,12 @@ size = Vector2(48, 1088)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8agv5"]
 size = Vector2(48, 1088)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ngw72"]
+size = Vector2(470, 72)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nge72"]
+size = Vector2(754, 72)
+
 [node name="VillageMap" type="Node2D" unique_id=770589529]
 position = Vector2(-120, -120)
 script = ExtResource("1_scsbq")
@@ -385,6 +391,24 @@ preset = SubResource("Resource_c8hvq")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/VillageTree11" unique_id=888040639]
 shape = SubResource("RectangleShape2D_av0sh")
+
+[node name="NorthGrassStopWest" type="StaticBody2D" parent="Collision" unique_id=913746285]
+position = Vector2(235, 36)
+collision_mask = 0
+script = ExtResource("11_24qou")
+preset = SubResource("Resource_c8hvq")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/NorthGrassStopWest" unique_id=582910374]
+shape = SubResource("RectangleShape2D_ngw72")
+
+[node name="NorthGrassStopEast" type="StaticBody2D" parent="Collision" unique_id=746128903]
+position = Vector2(967, 36)
+collision_mask = 0
+script = ExtResource("11_24qou")
+preset = SubResource("Resource_c8hvq")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Collision/NorthGrassStopEast" unique_id=390571846]
+shape = SubResource("RectangleShape2D_nge72")
 
 [node name="NorthBoundary" type="StaticBody2D" parent="Collision" unique_id=637584940]
 position = Vector2(672, -24)

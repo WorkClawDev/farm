@@ -80,6 +80,7 @@ func _ready() -> void:
 	run_quest_turnin_tests()
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
+	run_village_north_grass_stop_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5553,6 +5554,75 @@ func run_village_house_door_tests() -> void:
 	assert_true(npc_line > 0 and building_line > npc_line, "Player._dispatch_interact 里 npc_in_range（第 %d 行）先于 building_in_range（第 %d 行）" % [npc_line, building_line])
 	village.free()
 	print("  Village house door: All tests completed")
+
+func run_village_north_grass_stop_tests() -> void:
+	print("\n--- Village North Grass Stop Tests ---")
+	var packed: PackedScene = load("res://src/world/maps/Village.tscn") as PackedScene
+	var village: Village = packed.instantiate() as Village
+	assert_true(village != null, "Village 场景可实例化")
+	if village == null:
+		print("  Village north grass stop: aborted")
+		return
+	var map: EditableMap2D = village.get_node_or_null("VillageMap") as EditableMap2D
+	assert_true(map != null, "VillageMap 存在")
+	var west: StaticBody2D = null
+	var east: StaticBody2D = null
+	if map != null:
+		west = map.get_node_or_null("Collision/NorthGrassStopWest") as StaticBody2D
+		east = map.get_node_or_null("Collision/NorthGrassStopEast") as StaticBody2D
+	assert_true(west != null, "NorthGrassStopWest 存在")
+	assert_true(east != null, "NorthGrassStopEast 存在")
+	if map != null and west != null and east != null:
+		var map_top: float = map.get_global_world_rect().position.y
+		var west_shape_node: CollisionShape2D = west.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		var east_shape_node: CollisionShape2D = east.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		var west_rect_shape: RectangleShape2D = west_shape_node.shape as RectangleShape2D if west_shape_node != null else null
+		var east_rect_shape: RectangleShape2D = east_shape_node.shape as RectangleShape2D if east_shape_node != null else null
+		assert_true(west_rect_shape != null, "NorthGrassStopWest 碰撞是矩形")
+		assert_true(east_rect_shape != null, "NorthGrassStopEast 碰撞是矩形")
+		if west_rect_shape != null and east_rect_shape != null:
+			var west_center: Vector2 = west_shape_node.global_position
+			var east_center: Vector2 = east_shape_node.global_position
+			var west_half: Vector2 = west_rect_shape.size * 0.5
+			var east_half: Vector2 = east_rect_shape.size * 0.5
+			var west_bottom: float = west_center.y + west_half.y
+			var east_bottom: float = east_center.y + east_half.y
+			assert_true(west_bottom >= map_top + 64.0, "NorthGrassStopWest 全局下沿不低于地图上沿加 64")
+			assert_true(east_bottom >= map_top + 64.0, "NorthGrassStopEast 全局下沿不低于地图上沿加 64")
+			var area: Area2D = village.get_node_or_null("TransitionAreas/ToForestArea") as Area2D
+			assert_true(area != null, "ToForestArea 存在")
+			if area != null:
+				var area_shape_node: CollisionShape2D = area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+				var area_shape: RectangleShape2D = area_shape_node.shape as RectangleShape2D if area_shape_node != null else null
+				assert_true(area_shape != null, "ToForestArea 碰撞是矩形")
+				if area_shape != null:
+					var area_left: float = area.global_position.x - area_shape.size.x * 0.5
+					var area_right: float = area.global_position.x + area_shape.size.x * 0.5
+					var gap_left: float = west_center.x + west_half.x
+					var gap_right: float = east_center.x - east_half.x
+					if west_center.x > east_center.x:
+						gap_left = east_center.x + east_half.x
+						gap_right = west_center.x - west_half.x
+					assert_true(gap_left <= area_left and gap_right >= area_right, "两段空隙覆盖 ToForestArea 的全局 x 范围")
+			var spawn: Vector2 = Vector2(410, -20)
+			var west_left: float = west_center.x - west_half.x
+			var west_right: float = west_center.x + west_half.x
+			var west_top: float = west_center.y - west_half.y
+			var east_left: float = east_center.x - east_half.x
+			var east_right: float = east_center.x + east_half.x
+			var east_top: float = east_center.y - east_half.y
+			var inside_west: bool = spawn.x >= west_left and spawn.x <= west_right and spawn.y >= west_top and spawn.y <= west_bottom
+			var inside_east: bool = spawn.x >= east_left and spawn.x <= east_right and spawn.y >= east_top and spawn.y <= east_bottom
+			assert_true(not inside_west and not inside_east, "from_forest 落点不在两段碰撞矩形内")
+	if map != null:
+		var has_error: bool = false
+		for issue in map.validate():
+			if issue.severity == MapValidationIssue.Severity.ERROR:
+				has_error = true
+				break
+		assert_true(not has_error, "VillageMap.validate() 没有 Severity.ERROR")
+	village.free()
+	print("  Village north grass stop: All tests completed")
 
 func run_quest_turnin_tests() -> void:
 	print("\n--- Quest Turn-in Tests ---")
