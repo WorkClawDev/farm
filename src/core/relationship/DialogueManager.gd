@@ -113,11 +113,12 @@ func _disconnect_dialogue_box_signals() -> void:
 			_dialogue_box.choice_selected.disconnect(_on_choice_selected)
 
 
-func _completed_turn_in_dialogue(npc_id: String) -> Dictionary:
+func _completed_turn_in_dialogues(npc_id: String) -> Array:
+	var matches: Array = []
 	if QuestSystem == null:
-		return {}
+		return matches
 	if _unmet_intro_blocks_turn_in(npc_id):
-		return {}
+		return matches
 	for raw_quest_id in _quest_dialogues.keys():
 		var quest_id := str(raw_quest_id)
 		if not _is_turn_in_dialogue(quest_id):
@@ -131,7 +132,17 @@ func _completed_turn_in_dialogue(npc_id: String) -> Dictionary:
 			continue
 		var found: Variant = _quest_dialogues[raw_quest_id]
 		if found is Dictionary:
-			return found as Dictionary
+			matches.append(found)
+	return matches
+
+
+func _completed_turn_in_dialogue(npc_id: String) -> Dictionary:
+	var matches: Array = _completed_turn_in_dialogues(npc_id)
+	if matches.is_empty():
+		return {}
+	var first: Variant = matches[0]
+	if first is Dictionary:
+		return first as Dictionary
 	return {}
 
 
@@ -189,13 +200,58 @@ func has_turn_in_dialogue(quest_id: String) -> bool:
 	return _is_turn_in_dialogue(quest_id)
 
 
+static func merge_turn_in_dialogues(list: Array) -> Dictionary:
+	if list.is_empty():
+		return {}
+	var first_value: Variant = list[0]
+	if not first_value is Dictionary:
+		return {}
+	var first: Dictionary = (first_value as Dictionary).duplicate(true)
+	if list.size() == 1:
+		return first
+	var lines: Array = []
+	var effects: Array = []
+	var quest_ids: Array = []
+	for entry in list:
+		if not entry is Dictionary:
+			continue
+		var dialogue: Dictionary = entry
+		quest_ids.append(str(dialogue.get("quest_id", "")))
+		var raw_lines: Variant = dialogue.get("lines", [])
+		if raw_lines is Array:
+			lines.append_array((raw_lines as Array).duplicate(true))
+		var raw_effects: Variant = dialogue.get("effects", [])
+		if raw_effects is Array:
+			effects.append_array((raw_effects as Array).duplicate(true))
+	first["lines"] = lines
+	first["effects"] = effects
+	first["quest_id"] = str((first_value as Dictionary).get("quest_id", ""))
+	first["quest_ids"] = quest_ids
+	return first
+
+
 func _turn_in_effects_for(dialogue: Dictionary) -> Array:
+	var quest_ids_value: Variant = dialogue.get("quest_ids", [])
+	if quest_ids_value is Array and not (quest_ids_value as Array).is_empty():
+		var quest_ids: Array = quest_ids_value
+		var kept: Array = []
+		for raw_id in quest_ids:
+			var listed_id := str(raw_id)
+			if not _is_turn_in_dialogue(listed_id):
+				continue
+			var raw_dialogue: Variant = _quest_dialogues.get(listed_id, {})
+			if not raw_dialogue is Dictionary:
+				continue
+			var listed_effects: Variant = (raw_dialogue as Dictionary).get("effects", [])
+			if listed_effects is Array:
+				kept.append_array(listed_effects as Array)
+		return kept
 	var quest_id := str(dialogue.get("quest_id", ""))
 	if quest_id.is_empty() or not _is_turn_in_dialogue(quest_id):
 		return []
-	var effects: Variant = dialogue.get("effects", [])
-	if effects is Array:
-		return (effects as Array).duplicate()
+	var single_effects: Variant = dialogue.get("effects", [])
+	if single_effects is Array:
+		return (single_effects as Array).duplicate()
 	return []
 
 
@@ -213,7 +269,7 @@ func start_dialogue(npc_id: String, dialogue_key: String = "") -> bool:
 	# 查找合适的对话
 	var dialogue: Dictionary = {}
 	if dialogue_key == "":
-		dialogue = _completed_turn_in_dialogue(source_npc_id)
+		dialogue = merge_turn_in_dialogues(_completed_turn_in_dialogues(source_npc_id))
 	if dialogue.is_empty():
 		dialogue = _find_dialogue(source_npc_id, dialogue_key)
 	if dialogue.is_empty():

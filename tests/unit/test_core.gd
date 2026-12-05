@@ -79,6 +79,7 @@ func _ready() -> void:
 	run_beach_bush_gap_tests()
 	run_beach_spawn_tests()
 	run_quest_turnin_tests()
+	run_quest_multi_turnin_tests()
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
 	run_village_north_grass_stop_tests()
@@ -5878,3 +5879,256 @@ func _quest_turnin_no_dialogue_case() -> void:
 	assert_true(MoneySystem.get_money() == money_before, "first_harvest 对话不发奖")
 	assert_true(QuestSystem.get_quest_state("first_harvest") == QuestSystem.QuestState.COMPLETED, "first_harvest 仍是 COMPLETED")
 	tracker_harvest.free()
+
+func run_quest_multi_turnin_tests() -> void:
+	print("\n--- Quest Multi Turn-in Tests ---")
+	var quest_snap: Dictionary = QuestSystem.save_state()
+	var money_snap: int = MoneySystem.get_money()
+	var inv_snap: Dictionary = Inventory.save_state()
+	var pause_count_snap: int = TimeManager._pause_count
+	var paused_snap: bool = TimeManager.is_paused
+	var dialogue_snap: Dictionary = DialogueManager.save_state()
+	_quest_multi_turnin_merge_case()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_multi_turnin_both_case()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_multi_turnin_interrupt_case()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_multi_turnin_only_one_case()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	print("  Quest multi turn-in: All tests completed")
+
+
+func _quest_multi_turnin_line_text(lines: Array, index: int) -> String:
+	if index < 0 or index >= lines.size():
+		return ""
+	var line: Variant = lines[index]
+	if line is Dictionary:
+		return str((line as Dictionary).get("text", ""))
+	return str(line)
+
+
+func _quest_multi_turnin_merge_case() -> void:
+	var none: Dictionary = DialogueManager.merge_turn_in_dialogues([])
+	assert_true(none.is_empty(), "0 段合并得到空字典")
+	var intro: Dictionary = DialogueManager._quest_dialogues["village_introduction"]
+	var farming: Dictionary = DialogueManager._quest_dialogues["tutorial_farming"]
+	var intro_lines: Array = []
+	var farming_lines: Array = []
+	var intro_effects: Array = []
+	var farming_effects: Array = []
+	var intro_lines_value: Variant = intro.get("lines", [])
+	var farming_lines_value: Variant = farming.get("lines", [])
+	var intro_effects_value: Variant = intro.get("effects", [])
+	var farming_effects_value: Variant = farming.get("effects", [])
+	if intro_lines_value is Array:
+		intro_lines = intro_lines_value
+	if farming_lines_value is Array:
+		farming_lines = farming_lines_value
+	if intro_effects_value is Array:
+		intro_effects = intro_effects_value
+	if farming_effects_value is Array:
+		farming_effects = farming_effects_value
+	var intro_line_count: int = intro_lines.size()
+	var farming_line_count: int = farming_lines.size()
+	var intro_effect_count: int = intro_effects.size()
+	var farming_effect_count: int = farming_effects.size()
+	var intro_text_0: String = _quest_multi_turnin_line_text(intro_lines, 0)
+	var intro_text_1: String = _quest_multi_turnin_line_text(intro_lines, 1)
+	var farming_text_0: String = _quest_multi_turnin_line_text(farming_lines, 0)
+	var farming_text_1: String = _quest_multi_turnin_line_text(farming_lines, 1)
+	var single: Dictionary = DialogueManager.merge_turn_in_dialogues([intro])
+	assert_true(str(single.get("id", "")) == str(intro.get("id", "")), "1 段 id 原样")
+	assert_true(str(single.get("quest_id", "")) == str(intro.get("quest_id", "")), "1 段 quest_id 原样")
+	var single_lines_value: Variant = single.get("lines", [])
+	var single_effects_value: Variant = single.get("effects", [])
+	var single_lines: Array = []
+	var single_effects: Array = []
+	if single_lines_value is Array:
+		single_lines = single_lines_value
+	if single_effects_value is Array:
+		single_effects = single_effects_value
+	assert_true(single_lines.size() == intro_line_count, "1 段台词原样")
+	assert_true(single_effects.size() == intro_effect_count, "1 段效果原样")
+	assert_true(not single.has("quest_ids"), "1 段不附加 quest_ids")
+	var merged: Dictionary = DialogueManager.merge_turn_in_dialogues([intro, farming])
+	var merged_lines_value: Variant = merged.get("lines", [])
+	var merged_effects_value: Variant = merged.get("effects", [])
+	var merged_lines: Array = []
+	var merged_effects: Array = []
+	if merged_lines_value is Array:
+		merged_lines = merged_lines_value
+	if merged_effects_value is Array:
+		merged_effects = merged_effects_value
+	assert_true(intro_line_count == 2 and farming_line_count == 2, "两段各有 2 句台词")
+	assert_true(merged_lines.size() == 4, "2 段合并后 4 句台词都在")
+	assert_true(merged_lines.size() == intro_line_count + farming_line_count, "2 段台词按顺序拼在一起")
+	if merged_lines.size() == 4:
+		assert_true(_quest_multi_turnin_line_text(merged_lines, 0) == intro_text_0, "第 1 句来自 village_introduction")
+		assert_true(_quest_multi_turnin_line_text(merged_lines, 1) == intro_text_1, "第 2 句来自 village_introduction")
+		assert_true(_quest_multi_turnin_line_text(merged_lines, 2) == farming_text_0, "第 3 句来自 tutorial_farming")
+		assert_true(_quest_multi_turnin_line_text(merged_lines, 3) == farming_text_1, "第 4 句来自 tutorial_farming")
+	var saw_intro: bool = false
+	var saw_farming: bool = false
+	for effect_value in merged_effects:
+		if effect_value is Dictionary:
+			var effect: Dictionary = effect_value
+			if str(effect.get("type", "")) == "complete_quest":
+				var effect_quest: String = str(effect.get("quest_id", ""))
+				if effect_quest == "village_introduction":
+					saw_intro = true
+				elif effect_quest == "tutorial_farming":
+					saw_farming = true
+	assert_true(saw_intro and saw_farming, "2 段两个 complete_quest 效果都在")
+	assert_true(merged_effects.size() == intro_effect_count + farming_effect_count, "2 段效果按顺序拼在一起")
+	var quest_ids_value: Variant = merged.get("quest_ids", [])
+	var quest_ids: Array = []
+	if quest_ids_value is Array:
+		quest_ids = quest_ids_value
+	assert_true(quest_ids.size() == 2, "quest_ids 有两项")
+	if quest_ids.size() == 2:
+		assert_true(str(quest_ids[0]) == "village_introduction" and str(quest_ids[1]) == "tutorial_farming", "quest_ids 按顺序记下两个 id")
+	assert_true(str(merged.get("quest_id", "")) == "village_introduction", "合并后 quest_id 用第一段")
+	assert_true((intro.get("lines", []) as Array).size() == intro_line_count, "合并不改写第一段台词")
+	assert_true((farming.get("lines", []) as Array).size() == farming_line_count, "合并不改写第二段台词")
+	assert_true((intro.get("effects", []) as Array).size() == intro_effect_count, "合并不改写第一段效果")
+	assert_true((farming.get("effects", []) as Array).size() == farming_effect_count, "合并不改写第二段效果")
+
+
+func _quest_multi_turnin_reach(quest_ids: Array) -> void:
+	QuestSystem.reset()
+	for raw_quest_id in quest_ids:
+		var quest_id := str(raw_quest_id)
+		QuestSystem.unlock_quest(quest_id)
+		var accepted: bool = QuestSystem.accept_quest(quest_id)
+		assert_true(accepted, "接受 %s" % quest_id)
+		var quest: Variant = QuestSystem.get_quest(quest_id)
+		var objectives: Array = quest.objectives as Array
+		for index in range(objectives.size()):
+			var objective: Dictionary = objectives[index]
+			var required: int = int(objective.get("required", 1))
+			QuestSystem.set_objective_progress(quest_id, index, required)
+		assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.COMPLETED, "%s 完成到 COMPLETED" % quest_id)
+
+
+func _quest_multi_turnin_reward_money(quest_id: String) -> int:
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var rewards: Dictionary = quest.rewards as Dictionary
+	return int(rewards.get("money", 0))
+
+
+func _quest_multi_turnin_reward_xp(quest_id: String) -> int:
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var rewards: Dictionary = quest.rewards as Dictionary
+	return int(rewards.get("experience", 0))
+
+
+func _quest_multi_turnin_both_case() -> void:
+	_quest_multi_turnin_reach(["village_introduction", "tutorial_farming"])
+	DialogueManager.set_flag("met_mayor", true)
+	var intro_money: int = _quest_multi_turnin_reward_money("village_introduction")
+	var farming_money: int = _quest_multi_turnin_reward_money("tutorial_farming")
+	var intro_xp: int = _quest_multi_turnin_reward_xp("village_introduction")
+	var farming_xp: int = _quest_multi_turnin_reward_xp("tutorial_farming")
+	var reward_money: int = intro_money + farming_money
+	var reward_xp: int = intro_xp + farming_xp
+	assert_true(intro_money > 0 and farming_money > 0, "两段 rewards.money 都从任务数据读到正数")
+	assert_true(intro_xp > 0 and farming_xp > 0, "两段 rewards.experience 都从任务数据读到正数")
+	var before_money: int = MoneySystem.get_money()
+	var before_xp: int = QuestSystem.get_current_xp()
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "两个 COMPLETED 时找镇长开始对话")
+	if started:
+		DialogueManager.force_end_dialogue()
+	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.TURNED_IN, "village_introduction 变为 TURNED_IN")
+	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.TURNED_IN, "tutorial_farming 变为 TURNED_IN")
+	assert_true(MoneySystem.get_money() == before_money + reward_money, "金钱增加等于两段 rewards.money 之和")
+	assert_true(QuestSystem.get_current_xp() == before_xp + reward_xp, "经验增加等于两段 rewards.experience 之和")
+	var money_after: int = MoneySystem.get_money()
+	var xp_after: int = QuestSystem.get_current_xp()
+	assert_true(not QuestSystem.turn_in_quest("village_introduction"), "village_introduction 再交返回 false")
+	assert_true(not QuestSystem.turn_in_quest("tutorial_farming"), "tutorial_farming 再交返回 false")
+	assert_true(MoneySystem.get_money() == money_after, "再交钱不变")
+	assert_true(QuestSystem.get_current_xp() == xp_after, "再交经验不变")
+	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.TURNED_IN, "再交后 village_introduction 仍是 TURNED_IN")
+	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.TURNED_IN, "再交后 tutorial_farming 仍是 TURNED_IN")
+	var saved: Dictionary = QuestSystem.save_state()
+	QuestSystem.reset()
+	QuestSystem.load_state(saved)
+	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.TURNED_IN, "读档后 village_introduction 仍是 TURNED_IN")
+	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.TURNED_IN, "读档后 tutorial_farming 仍是 TURNED_IN")
+	var replay: bool = DialogueManager.start_dialogue("mayor")
+	if replay:
+		var intro_turn_id: String = str(DialogueManager._quest_dialogues["village_introduction"].get("id", ""))
+		var farming_turn_id: String = str(DialogueManager._quest_dialogues["tutorial_farming"].get("id", ""))
+		assert_true(DialogueManager._current_dialogue_id != intro_turn_id and DialogueManager._current_dialogue_id != farming_turn_id, "已提交后再对话不是交付")
+		DialogueManager.force_end_dialogue()
+	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.TURNED_IN, "再对话后 village_introduction 仍是 TURNED_IN")
+	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.TURNED_IN, "再对话后 tutorial_farming 仍是 TURNED_IN")
+	assert_true(MoneySystem.get_money() == money_after, "读档后再对话不发钱")
+	assert_true(QuestSystem.get_current_xp() == xp_after, "读档后再对话不发经验")
+
+
+func _quest_multi_turnin_interrupt_case() -> void:
+	_quest_multi_turnin_reach(["village_introduction", "tutorial_farming"])
+	DialogueManager.set_flag("met_mayor", true)
+	var before_money: int = MoneySystem.get_money()
+	var before_xp: int = QuestSystem.get_current_xp()
+	var saved_state: int = GameManager.current_state
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "中途打断前对话已开始")
+	if started:
+		var queued_intro: bool = false
+		var queued_farming: bool = false
+		for effect_value in DialogueManager._turn_in_effects:
+			if effect_value is Dictionary:
+				var effect: Dictionary = effect_value
+				if str(effect.get("type", "")) == "complete_quest" and str(effect.get("quest_id", "")) == "village_introduction":
+					queued_intro = true
+				if str(effect.get("type", "")) == "complete_quest" and str(effect.get("quest_id", "")) == "tutorial_farming":
+					queued_farming = true
+		assert_true(queued_intro and queued_farming, "开始时两段 complete_quest 都排上了")
+		DialogueManager.reset()
+	GameManager.current_state = saved_state
+	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.COMPLETED, "打断后 village_introduction 仍是 COMPLETED")
+	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.COMPLETED, "打断后 tutorial_farming 仍是 COMPLETED")
+	assert_true(MoneySystem.get_money() == before_money, "打断后钱不变")
+	assert_true(QuestSystem.get_current_xp() == before_xp, "打断后经验不变")
+	assert_true(DialogueManager._turn_in_effects.is_empty(), "打断后交付效果已清空")
+
+
+func _quest_multi_turnin_only_one_case() -> void:
+	_quest_multi_turnin_only("village_introduction", "tutorial_farming")
+	_quest_multi_turnin_only("tutorial_farming", "village_introduction")
+
+
+func _quest_multi_turnin_only(done_id: String, other_id: String) -> void:
+	QuestSystem.reset()
+	for raw_quest_id in [done_id, other_id]:
+		var quest_id := str(raw_quest_id)
+		QuestSystem.unlock_quest(quest_id)
+		var accepted: bool = QuestSystem.accept_quest(quest_id)
+		assert_true(accepted, "接受 %s" % quest_id)
+	var done_quest: Variant = QuestSystem.get_quest(done_id)
+	var objectives: Array = done_quest.objectives as Array
+	for index in range(objectives.size()):
+		var objective: Dictionary = objectives[index]
+		var required: int = int(objective.get("required", 1))
+		QuestSystem.set_objective_progress(done_id, index, required)
+	assert_true(QuestSystem.get_quest_state(done_id) == QuestSystem.QuestState.COMPLETED, "%s 完成到 COMPLETED" % done_id)
+	assert_true(QuestSystem.get_quest_state(other_id) == QuestSystem.QuestState.ACTIVE, "%s 仍是 ACTIVE" % other_id)
+	DialogueManager.set_flag("met_mayor", true)
+	var reward_money: int = _quest_multi_turnin_reward_money(done_id)
+	var reward_xp: int = _quest_multi_turnin_reward_xp(done_id)
+	var before_money: int = MoneySystem.get_money()
+	var before_xp: int = QuestSystem.get_current_xp()
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "只完成 %s 时能开始对话" % done_id)
+	if started:
+		var expected_id: String = str(DialogueManager._quest_dialogues[done_id].get("id", ""))
+		assert_true(DialogueManager._current_dialogue_id == expected_id, "只播 %s 的交付对话" % done_id)
+		DialogueManager.force_end_dialogue()
+	assert_true(QuestSystem.get_quest_state(done_id) == QuestSystem.QuestState.TURNED_IN, "只交掉 %s" % done_id)
+	assert_true(QuestSystem.get_quest_state(other_id) == QuestSystem.QuestState.ACTIVE, "未完成的 %s 不交" % other_id)
+	assert_true(MoneySystem.get_money() == before_money + reward_money, "只加 %s 的钱" % done_id)
+	assert_true(QuestSystem.get_current_xp() == before_xp + reward_xp, "只加 %s 的经验" % done_id)
