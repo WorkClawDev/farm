@@ -5362,6 +5362,15 @@ func run_ore_hint_facing_tests() -> void:
 	assert_true(Ore.hint_reach_facing(Vector2(50, 0), Vector2.LEFT, 32.0), "十字形水平带内站在东边 50 处朝左：面向点 x=18 落进感应区，气泡亮")
 	print("  Ore hint facing: All tests completed")
 
+func _beach_draw_bush_rects() -> Array[Rect2]:
+	# 照着 IllustratedMapBackdrop._draw_beach 抄的：x 取 range(-200, 900, 96)，灌木从 (x, -80) 起、64x64，跳过 -104、-8、88。
+	var rects: Array[Rect2] = []
+	for x in range(-200, 900, 96):
+		if x == -104 or x == -8 or x == 88:
+			continue
+		rects.append(Rect2(x, -80, 64, 64))
+	return rects
+
 func run_beach_bush_gap_tests() -> void:
 	print("\n--- Beach Bush Gap Tests ---")
 	var packed: PackedScene = load("res://src/world/maps/Beach.tscn") as PackedScene
@@ -5384,11 +5393,12 @@ func run_beach_bush_gap_tests() -> void:
 				if walker_2d != null:
 					center_x += walker_2d.position.x
 				walker = walker.get_parent()
-			if center_x >= -136.0 and center_x <= 88.0:
+			if center_x >= -136.0 and center_x <= 184.0:
 				in_gap = true
-	assert_true(not in_gap, "灌木碰撞体中心 x 不落在 [-136, 88]")
+	assert_true(not in_gap, "灌木碰撞体中心 x 不落在 [-136, 184]")
 	assert_true(row != null and row.get_node_or_null("BushW168") != null, "BushW168 仍在缺口西侧")
-	assert_true(row != null and row.get_node_or_null("BushE120") != null, "BushE120 仍在缺口东侧")
+	assert_true(row != null and row.get_node_or_null("BushE120") == null, "BushE120 已经不存在")
+	assert_true(row != null and row.get_node_or_null("BushE216") != null, "BushE216 仍在缺口东侧")
 	assert_true(beach.get_node_or_null("ExitToVillage") != null, "ExitToVillage 存在")
 	beach.free()
 	print("  Beach bush gap: All tests completed")
@@ -5408,11 +5418,71 @@ func run_beach_spawn_tests() -> void:
 			if walker_2d != null:
 				local_pos += walker_2d.position
 			walker = walker.get_parent()
-	assert_true(local_pos == Vector2(96, 28), "出生点局部坐标是向东 96 后的 (96, 28)")
+	assert_true(local_pos == Vector2(120, 28), "出生点局部坐标是 (120, 28)")
 	var half_w: float = 14.0
-	var sign_left: float = -70.0 - half_w
-	var sign_right: float = 70.0 + half_w
-	assert_true(local_pos.x < sign_left or local_pos.x > sign_right, "出生点局部 x 不在牌子范围内（含玩家半宽 14）")
+	var body_rect: Rect2 = Rect2(local_pos.x - 24.0, local_pos.y - 90.0, 48.0, 90.0)
+	var sign: Node2D = beach.get_node_or_null("VillagePathSign") as Node2D
+	assert_true(sign != null, "VillagePathSign 存在")
+	if sign != null:
+		var board: ColorRect = sign.get_node_or_null("Board") as ColorRect
+		var post: ColorRect = sign.get_node_or_null("Post") as ColorRect
+		assert_true(board != null, "VillagePathSign Board 存在")
+		assert_true(post != null, "VillagePathSign Post 存在")
+		if board != null:
+			var board_pos: Vector2 = sign.position + Vector2(board.offset_left, board.offset_top)
+			var board_size: Vector2 = Vector2(board.offset_right - board.offset_left, board.offset_bottom - board.offset_top)
+			var board_rect: Rect2 = Rect2(board_pos, board_size)
+			assert_true(not body_rect.intersects(board_rect), "人物框不与 VillagePathSign Board 相交")
+		if post != null:
+			var post_pos: Vector2 = sign.position + Vector2(post.offset_left, post.offset_top)
+			var post_size: Vector2 = Vector2(post.offset_right - post.offset_left, post.offset_bottom - post.offset_top)
+			var post_rect: Rect2 = Rect2(post_pos, post_size)
+			assert_true(not body_rect.intersects(post_rect), "人物框不与 VillagePathSign Post 相交")
+	var backdrop_bushes: Array[Rect2] = _beach_draw_bush_rects()
+	var drawn_hit: bool = false
+	for drawn_index in backdrop_bushes.size():
+		var drawn_rect: Rect2 = backdrop_bushes[drawn_index]
+		if body_rect.intersects(drawn_rect):
+			drawn_hit = true
+	assert_true(backdrop_bushes.size() > 0 and not drawn_hit, "人物框不与每一丛背景灌木矩形相交")
+	var exit_area: Area2D = beach.get_node_or_null("ExitToVillage") as Area2D
+	assert_true(exit_area != null, "ExitToVillage 存在")
+	if exit_area != null:
+		var exit_shape_node: CollisionShape2D = exit_area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		assert_true(exit_shape_node != null, "ExitToVillage 碰撞形状存在")
+		if exit_shape_node != null:
+			var exit_shape: RectangleShape2D = exit_shape_node.shape as RectangleShape2D
+			assert_true(exit_shape != null, "ExitToVillage 碰撞是矩形")
+			if exit_shape != null:
+				var exit_center: Vector2 = exit_area.position + exit_shape_node.position
+				var exit_half_x: float = exit_shape.size.x * 0.5
+				assert_true(local_pos.x >= exit_center.x - exit_half_x and local_pos.x <= exit_center.x + exit_half_x, "落点 x 落在 ExitToVillage 碰撞的 x 范围内")
+	var lane: Rect2 = Rect2(local_pos.x - half_w, -176.0, half_w * 2.0, local_pos.y - (-176.0))
+	var lane_blocked: bool = false
+	var bush_row: Node = beach.get_node_or_null("BushRow")
+	assert_true(bush_row != null, "BushRow 存在")
+	if bush_row != null:
+		for bush_child in bush_row.get_children():
+			var bush_body: StaticBody2D = bush_child as StaticBody2D
+			if bush_body == null:
+				continue
+			var bush_shape_node: CollisionShape2D = bush_body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if bush_shape_node == null:
+				continue
+			var bush_rect_shape: RectangleShape2D = bush_shape_node.shape as RectangleShape2D
+			if bush_rect_shape == null:
+				continue
+			var bush_center: Vector2 = bush_shape_node.position
+			var bush_walker: Node = bush_body
+			while bush_walker != null and bush_walker != beach:
+				var bush_walker_2d: Node2D = bush_walker as Node2D
+				if bush_walker_2d != null:
+					bush_center += bush_walker_2d.position
+				bush_walker = bush_walker.get_parent()
+			var solid_rect: Rect2 = Rect2(bush_center - bush_rect_shape.size * 0.5, bush_rect_shape.size)
+			if lane.intersects(solid_rect):
+				lane_blocked = true
+	assert_true(not lane_blocked, "落点到出口的竖条（x 从 120-14 到 120+14，y 从 -176 到 28）不与 BushRow 碰撞矩形相交")
 	var spots: Node = beach.get_node_or_null("FishingSpots")
 	assert_true(spots != null, "FishingSpots 存在")
 	var spot_count: int = 0

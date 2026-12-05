@@ -26,7 +26,7 @@ const ARRIVALS := {
 	"Village/from_mine": Vector2(520, 880),
 	"Village/from_house": Vector2(470, 575),
 	"Forest/from_village": Vector2(440, 790),
-	"Beach/from_village": Vector2(96, 28),
+	"Beach/from_village": Vector2(120, 28),
 	"Mine/from_village": Vector2(400, 300),
 	"Farm/from_village": Vector2(1320, 608),
 }
@@ -348,6 +348,7 @@ func _check_exits() -> void:
 		["森林 → 村庄（南路）", FOREST, "from_village", [Vector2(440, 915)], "Village", "Village/from_forest"],
 		["森林 → 村庄（西路）", FOREST, "from_village", [Vector2(440, 365), Vector2(55, 360)], "Village", "Village/from_forest"],
 		["海滩 → 村庄（北路）", BEACH, "from_village", [Vector2(0, -205)], "Village", "Village/from_beach"],
+		["海滩 → 村庄（落点正北）", BEACH, "from_village", [Vector2(120, -205)], "Village", "Village/from_beach"],
 		["矿洞 → 村庄（上梯子）", MINE, "from_village", [Vector2(100, 300)], "Village", "Village/from_mine"],
 		["矿洞 → 村庄（左边出口）", MINE, "from_village", [Vector2(150, 300), Vector2(150, 240), Vector2(50, 240), Vector2(50, 292)], "Village", "Village/from_mine"],
 		["农场 → 村庄（东边出口）", FARM, "from_village", [Vector2(1400, 608)], "Village", "Village/from_farm"],
