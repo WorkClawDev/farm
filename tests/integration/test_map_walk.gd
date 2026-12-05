@@ -374,6 +374,19 @@ func _check_exits() -> void:
 			# they are mined away, so they do not count as map walls here.
 			for body in ores.find_children("*", "CollisionObject2D", true, false):
 				body.collision_layer = 0
+		if str(route[0]) == "村庄 → 小屋（下路）":
+			var walked_house: bool = await _walk(player, route[3], route[4], false)
+			await _physics(8)
+			var still_village: bool = current_scene != null and current_scene.name == "Village"
+			var not_transitioning: bool = not root.get_node("SceneTransition").is_transitioning
+			_record("村庄 → 小屋（下路）：走过门不按键不进屋", walked_house and still_village and not_transitioning)
+			Input.action_press("interact")
+			await _physics(2)
+			Input.action_release("interact")
+			await _wait_transition()
+			var entered_house: bool = current_scene != null and current_scene.name == "PlayerHouse"
+			_record("%s：走到出口并进入 %s" % [route[0], route[4]], entered_house)
+			continue
 		var reached := await _walk(player, route[3], route[4])
 		_release_moves()
 		await _wait_transition()
@@ -432,7 +445,7 @@ func _area_rect(area: Area2D) -> Rect2:
 	return Rect2(cs.global_position - size / 2, size)
 
 
-func _walk(player: Node2D, waypoints: Array, target_scene: String) -> bool:
+func _walk(player: Node2D, waypoints: Array, target_scene: String, expect_exit: bool = true) -> bool:
 	var start_scene := current_scene
 	for wp in waypoints:
 		var best := INF
@@ -462,6 +475,8 @@ func _walk(player: Node2D, waypoints: Array, target_scene: String) -> bool:
 			if dir.y < -0.05: Input.action_press("move_up", -dir.y)
 			await physics_frame
 	_release_moves()
+	if not expect_exit:
+		return true
 	for i in 30:
 		if current_scene != start_scene or root.get_node("SceneTransition").is_transitioning:
 			return true

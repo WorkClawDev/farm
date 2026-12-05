@@ -79,6 +79,7 @@ func _ready() -> void:
 	run_beach_spawn_tests()
 	run_quest_turnin_tests()
 	run_village_beach_arrival_tests()
+	run_village_house_door_tests()
 	
 	print("==================================================")
 	print("RESULTS: %d/%d passed" % [passed_tests, total_tests])
@@ -5483,6 +5484,75 @@ func run_village_beach_arrival_tests() -> void:
 				assert_true(not inside_exit, "from_beach 落点在 ToBeachArea 碰撞矩形之外")
 	village.free()
 	print("  Village beach arrival: All tests completed")
+
+func run_village_house_door_tests() -> void:
+	print("\n--- Village House Door Tests ---")
+	assert_true(Village.house_door_should_enter(true, false), "house_door_should_enter(true, false) 为 true")
+	assert_true(not Village.house_door_should_enter(false, false), "playing=false 时不进屋")
+	assert_true(not Village.house_door_should_enter(true, true), "transitioning=true 时不进屋")
+	assert_true(not Village.house_door_should_enter(false, true), "playing=false 且 transitioning=true 时不进屋")
+	assert_true(str(Village.EXIT_SIGNS["ToPlayerHouseArea"]) == "⌂ 住家 [空格/E]", "门牌 EXIT_SIGNS[ToPlayerHouseArea] 是 ⌂ 住家 [空格/E]")
+	var packed: PackedScene = load("res://src/world/maps/Village.tscn") as PackedScene
+	var village: Village = packed.instantiate() as Village
+	assert_true(village != null, "Village 场景可实例化")
+	if village == null:
+		print("  Village house door: aborted")
+		return
+	village._connect_transition_areas()
+	var area: Area2D = village.get_node_or_null("TransitionAreas/ToPlayerHouseArea") as Area2D
+	assert_true(area != null, "ToPlayerHouseArea 存在")
+	if area != null:
+		var transition_cb: Callable = village._on_transition_body_entered
+		var linked_transition: bool = area.body_entered.is_connected(transition_cb) or area.body_entered.is_connected(transition_cb.bind("ToPlayerHouseArea"))
+		for conn_value in area.body_entered.get_connections():
+			var conn: Dictionary = conn_value as Dictionary
+			var cb: Callable = conn.get("callable", Callable()) as Callable
+			if cb.is_valid() and str(cb.get_method()) == "_on_transition_body_entered":
+				linked_transition = true
+		assert_true(area.body_entered.get_connections().size() > 0 and not linked_transition, "ToPlayerHouseArea 的 body_entered 没有连到 _on_transition_body_entered")
+		var sign: Label = area.get_node_or_null("ExitSign") as Label
+		assert_true(sign != null and sign.text == "⌂ 住家 [空格/E]", "实例化后 ExitSign.text 是 ⌂ 住家 [空格/E]")
+		var shape_node: CollisionShape2D = area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		assert_true(shape_node != null, "ToPlayerHouseArea 碰撞形状存在")
+		if shape_node != null:
+			var rect_shape: RectangleShape2D = shape_node.shape as RectangleShape2D
+			assert_true(rect_shape != null, "ToPlayerHouseArea 碰撞是矩形")
+			if rect_shape != null:
+				var spawn: Vector2 = Vector2(470, 575)
+				var center: Vector2 = area.position + shape_node.position
+				var half_size: Vector2 = rect_shape.size * 0.5
+				var exit_left: float = center.x - half_size.x
+				var exit_right: float = center.x + half_size.x
+				var exit_top: float = center.y - half_size.y
+				var exit_bottom: float = center.y + half_size.y
+				var inside_exit: bool = spawn.x >= exit_left and spawn.x <= exit_right and spawn.y >= exit_top and spawn.y <= exit_bottom
+				assert_true(not inside_exit, "from_house 落点在 ToPlayerHouseArea 碰撞矩形之外")
+	var player_script: Script = load("res://src/entities/player/Player.gd") as Script
+	var source: String = player_script.source_code
+	if source.is_empty():
+		var player_file: FileAccess = FileAccess.open("res://src/entities/player/Player.gd", FileAccess.READ)
+		if player_file != null:
+			source = player_file.get_as_text()
+			player_file.close()
+	var lines: PackedStringArray = source.replace("\r", "").split("\n")
+	var in_dispatch: bool = false
+	var npc_line: int = -1
+	var building_line: int = -1
+	for index in range(lines.size()):
+		var line: String = lines[index]
+		if not in_dispatch:
+			if line.begins_with("func _dispatch_interact"):
+				in_dispatch = true
+			continue
+		if line.begins_with("func "):
+			break
+		if npc_line < 0 and "npc_in_range" in line:
+			npc_line = index + 1
+		if building_line < 0 and "building_in_range" in line:
+			building_line = index + 1
+	assert_true(npc_line > 0 and building_line > npc_line, "Player._dispatch_interact 里 npc_in_range（第 %d 行）先于 building_in_range（第 %d 行）" % [npc_line, building_line])
+	village.free()
+	print("  Village house door: All tests completed")
 
 func run_quest_turnin_tests() -> void:
 	print("\n--- Quest Turn-in Tests ---")

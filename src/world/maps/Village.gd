@@ -31,7 +31,7 @@ const EXIT_SIGNS := {
 	"ToBeachArea": "海滩 →",
 	"ToForestArea": "↑ 森林",
 	"ToMineArea": "↓ 矿洞",
-	"ToPlayerHouseArea": "⌂ 住家",
+	"ToPlayerHouseArea": "⌂ 住家 [空格/E]",
 }
 ## The mine exit is a band along the bottom edge; its sign sits just above it.
 const EXIT_SIGN_OFFSETS := {
@@ -220,7 +220,12 @@ func _connect_transition_areas() -> void:
 	for area_name in TRANSITION_TARGETS:
 		var area := get_node_or_null("TransitionAreas/%s" % area_name) as Area2D
 		if area:
-			area.body_entered.connect(_on_transition_body_entered.bind(area_name))
+			# 住家门不靠碰到就切场景。其他出口保持原样。
+			if area_name == "ToPlayerHouseArea":
+				area.body_entered.connect(_on_house_door_body_entered)
+				area.body_exited.connect(_on_house_door_body_exited)
+			else:
+				area.body_entered.connect(_on_transition_body_entered.bind(area_name))
 			_add_exit_sign(area, EXIT_SIGNS.get(area_name, ""), EXIT_SIGN_OFFSETS.get(area_name, Vector2.ZERO))
 
 ## Small floating sign so map exits can be found (BUG-32).
@@ -230,8 +235,11 @@ func _add_exit_sign(area: Area2D, text: String, offset := Vector2.ZERO) -> void:
 	var label := Label.new()
 	label.name = "ExitSign"
 	label.text = text
-	label.size = Vector2(120, 26)
-	label.position = Vector2(-60, -13) + offset
+	var sign_width := 120.0
+	if text.contains("[空格/E]"):
+		sign_width = 200.0
+	label.size = Vector2(sign_width, 26)
+	label.position = Vector2(-sign_width * 0.5, -13) + offset
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -278,10 +286,33 @@ func _make_guide_label(text: String, node_name: String, label_size: Vector2, lab
 	return label
 
 func _on_transition_body_entered(body: Node2D, area_name: String) -> void:
+	if area_name == "ToPlayerHouseArea":
+		return
 	if not body is Player:
 		return
 	var target: Array = TRANSITION_TARGETS[area_name]
 	SceneTransition.transition_to(target[0], target[1])
+
+## 玩家站进住家门时，把门（本场景）交给 Player.building_in_range。
+## E / 空格都走 _dispatch_interact；本脚本不是锄头优先的工作台，所以不会让给工具。
+func _on_house_door_body_entered(body: Node2D) -> void:
+	if body is Player:
+		body.building_in_range = self
+
+func _on_house_door_body_exited(body: Node2D) -> void:
+	if body is Player and body.building_in_range == self:
+		body.building_in_range = null
+
+## 只有游戏进行中、且没有另一场切换时才进屋。NPC 优先在 Player._dispatch_interact。
+func interact() -> void:
+	var playing := GameManager.current_state == GameManager.GameState.PLAYING
+	if not house_door_should_enter(playing, SceneTransition.is_transitioning):
+		return
+	var target: Array = TRANSITION_TARGETS["ToPlayerHouseArea"]
+	SceneTransition.transition_to(target[0], target[1])
+
+static func house_door_should_enter(playing: bool, transitioning: bool) -> bool:
+	return playing and not transitioning
 
 func _on_to_farm_area_body_entered(body: Node2D) -> void:
 	if body is Player:
