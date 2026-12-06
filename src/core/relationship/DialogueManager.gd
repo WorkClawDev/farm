@@ -142,16 +142,6 @@ func _completed_turn_in_dialogues(npc_id: String) -> Array:
 	return matches
 
 
-func _completed_turn_in_dialogue(npc_id: String) -> Dictionary:
-	var matches: Array = _completed_turn_in_dialogues(npc_id)
-	if matches.is_empty():
-		return {}
-	var first: Variant = matches[0]
-	if first is Dictionary:
-		return first as Dictionary
-	return {}
-
-
 func _unmet_intro_blocks_turn_in(npc_id: String) -> bool:
 	var met_flags: Array = _intro_met_flags(npc_id)
 	if met_flags.is_empty():

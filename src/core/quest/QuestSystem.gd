@@ -849,7 +849,7 @@ func save_state() -> Dictionary:
 		var progress: QuestProgress = _player_progress[quest_id]
 		data[quest_id] = {
 			"state": progress.state,
-			"objective_progress": progress.objective_progress,
+			"objective_progress": progress.objective_progress.duplicate(true),
 			"start_day": progress.start_day,
 			"start_season": progress.start_season,
 			"start_year": progress.start_year
@@ -857,8 +857,8 @@ func save_state() -> Dictionary:
 
 	return {
 		"progress": data,
-		"active_quests": _active_quests,
-		"completed_quests": _completed_quests,
+		"active_quests": _active_quests.duplicate(),
+		"completed_quests": _completed_quests.duplicate(),
 		"player_xp": _player_xp,
 		"player_level": _player_level
 	}

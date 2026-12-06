@@ -5364,13 +5364,8 @@ func run_ore_hint_facing_tests() -> void:
 	print("  Ore hint facing: All tests completed")
 
 func _beach_draw_bush_rects() -> Array[Rect2]:
-	# 照着 IllustratedMapBackdrop._draw_beach 抄的：x 取 range(-200, 900, 96)，灌木从 (x, -80) 起、64x64，跳过 -104、-8、88。
-	var rects: Array[Rect2] = []
-	for x in range(-200, 900, 96):
-		if x == -104 or x == -8 or x == 88:
-			continue
-		rects.append(Rect2(x, -80, 64, 64))
-	return rects
+	# 直接用 IllustratedMapBackdrop.beach_bush_rects()，不再抄一份。
+	return IllustratedMapBackdrop.beach_bush_rects()
 
 func run_beach_bush_gap_tests() -> void:
 	print("\n--- Beach Bush Gap Tests ---")
@@ -5741,7 +5736,7 @@ func run_hud_panel_fade_tests() -> void:
 func run_quest_turnin_tests() -> void:
 	print("\n--- Quest Turn-in Tests ---")
 	var quest_snap: Dictionary = QuestSystem.save_state()
-	var money_snap: int = MoneySystem.get_money()
+	var money_snap: Dictionary = MoneySystem.save_state()
 	var inv_snap: Dictionary = Inventory.save_state()
 	var pause_count_snap: int = TimeManager._pause_count
 	var paused_snap: bool = TimeManager.is_paused
@@ -5763,12 +5758,12 @@ func run_quest_turnin_tests() -> void:
 	print("  Quest turn-in: All tests completed")
 
 
-func _quest_turnin_restore(quest_snap: Dictionary, money_snap: int, inv_snap: Dictionary, pause_count_snap: int, paused_snap: bool, dialogue_snap: Dictionary) -> void:
+func _quest_turnin_restore(quest_snap: Dictionary, money_snap: Dictionary, inv_snap: Dictionary, pause_count_snap: int, paused_snap: bool, dialogue_snap: Dictionary) -> void:
 	if DialogueManager.is_in_dialogue():
 		DialogueManager.force_end_dialogue()
 	QuestSystem.load_state(quest_snap)
 	Inventory.load_state(inv_snap)
-	MoneySystem.set_money(money_snap)
+	MoneySystem.load_state(money_snap)
 	TimeManager._pause_count = pause_count_snap
 	TimeManager.is_paused = paused_snap
 	DialogueManager.load_state(dialogue_snap)
@@ -5948,7 +5943,7 @@ func _quest_turnin_no_dialogue_case() -> void:
 func run_quest_multi_turnin_tests() -> void:
 	print("\n--- Quest Multi Turn-in Tests ---")
 	var quest_snap: Dictionary = QuestSystem.save_state()
-	var money_snap: int = MoneySystem.get_money()
+	var money_snap: Dictionary = MoneySystem.save_state()
 	var inv_snap: Dictionary = Inventory.save_state()
 	var pause_count_snap: int = TimeManager._pause_count
 	var paused_snap: bool = TimeManager.is_paused
@@ -6201,7 +6196,7 @@ func _quest_multi_turnin_only(done_id: String, other_id: String) -> void:
 func run_quest_turnin_batch1_tests() -> void:
 	print("\n--- Quest Turn-in Batch 1 Tests ---")
 	var quest_snap: Dictionary = QuestSystem.save_state()
-	var money_snap: int = MoneySystem.get_money()
+	var money_snap: Dictionary = MoneySystem.save_state()
 	var inv_snap: Dictionary = Inventory.save_state()
 	var pause_count_snap: int = TimeManager._pause_count
 	var paused_snap: bool = TimeManager.is_paused
@@ -6373,7 +6368,10 @@ func _quest_turnin_batch1_blacksmith_interact() -> void:
 		assert_true(tom.can_interact(), "交付后上午的铁匠汤姆可以交互")
 		var leftover := get_tree().root.find_child("ToolUpgradeUI", true, false)
 		while leftover != null and is_instance_valid(leftover):
-			leftover.name = "StaleToolUpgradeUI_%d" % leftover.get_instance_id()
+			if leftover.has_method("close"):
+				leftover.close()
+			if is_instance_valid(leftover):
+				leftover.free()
 			leftover = get_tree().root.find_child("ToolUpgradeUI", true, false)
 		var after: int = MoneySystem.get_money()
 		tom.interact()

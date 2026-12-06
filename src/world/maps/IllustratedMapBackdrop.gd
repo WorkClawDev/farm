@@ -9,6 +9,12 @@ class_name IllustratedMapBackdrop
 
 const OUTER_RECT := Rect2(-1400, -900, 4200, 3000)
 const CELL := 64.0
+# Beach bush row along the north edge; the exit gap skips top-left x -104, -8, 88 (centers -72, 24, 120).
+const BEACH_BUSH_X_START := -200
+const BEACH_BUSH_X_END := 900
+const BEACH_BUSH_X_STEP := 96
+const BEACH_BUSH_Y := -80.0
+const BEACH_BUSH_SKIP_X := [-104, -8, 88]
 
 const TEX_GRASS := preload("res://assets/tiles/kenney/decor/grass_64.png")
 const TEX_GRASS2 := preload("res://assets/tiles/kenney/decor/grass2_64.png")
@@ -174,12 +180,20 @@ func _draw_beach() -> void:
 	_fill_tiles(TEX_SEA_A, Rect2(-1400, SHORE_Y + CELL, 4200, OUTER_RECT.end.y - (SHORE_Y + CELL)), TEX_SEA_B)
 	# Grass only farther inland (north), not the whole map.
 	_fill_tiles(TEX_GRASS, Rect2(-1400, -900, 4200, 500), TEX_GRASS2)
-	for x in range(-200, 900, 96):
-		# Exit gap: skip bushes at top-left -104, -8, and 88 (centers -72, 24, and 120).
-		if x == -104 or x == -8 or x == 88:
-			continue
-		_stamp(TEX_BUSH, Vector2(x, -80), Vector2(CELL, CELL))
+	# Exit gap: skip bushes at top-left -104, -8, and 88 (centers -72, 24, and 120).
+	for r in beach_bush_rects():
+		_stamp(TEX_BUSH, r.position, r.size)
 	_draw_shore_edge(SHORE_Y)
+
+
+
+static func beach_bush_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for x in range(BEACH_BUSH_X_START, BEACH_BUSH_X_END, BEACH_BUSH_X_STEP):
+		if x in BEACH_BUSH_SKIP_X:
+			continue
+		rects.append(Rect2(x, BEACH_BUSH_Y, CELL, CELL))
+	return rects
 
 
 func _draw_shore_edge(y: float) -> void:
