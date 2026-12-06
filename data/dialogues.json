@@ -518,7 +518,7 @@
   "quest_dialogues": {
     "first_harvest": {
       "id": "quest_first_harvest",
-      "trigger": "quest_start",
+      "trigger": "quest_turn_in",
       "quest_id": "first_harvest",
       "lines": [
         {"speaker": "农夫·乔", "text": "太好了，你已经收获了第一批作物！"},
@@ -527,8 +527,7 @@
         {"speaker": "农夫·乔", "text": "你已经掌握了种植的基本技巧！"}
       ],
       "effects": [
-        {"type": "complete_quest", "quest_id": "first_harvest"},
-        {"type": "add_money", "amount": 100}
+        {"type": "complete_quest", "quest_id": "first_harvest"}
       ]
     },
     "expand_farm": {
@@ -590,6 +589,54 @@
       ],
       "effects": [
         {"type": "complete_quest", "quest_id": "tutorial_farming"}
+      ]
+    },
+    "mining_intro": {
+      "id": "quest_mining_intro",
+      "trigger": "quest_turn_in",
+      "quest_id": "mining_intro",
+      "lines": [
+        {"speaker": "铁匠·汤姆", "text": "矿洞里的石头，你挖得够数了。"},
+        {"speaker": "铁匠·汤姆", "text": "这份报酬收下吧。"}
+      ],
+      "effects": [
+        {"type": "complete_quest", "quest_id": "mining_intro"}
+      ]
+    },
+    "blacksmith_delivery": {
+      "id": "quest_blacksmith_delivery",
+      "trigger": "quest_turn_in",
+      "quest_id": "blacksmith_delivery",
+      "lines": [
+        {"speaker": "铁匠·汤姆", "text": "石头送到了，正好派上用场。"},
+        {"speaker": "铁匠·汤姆", "text": "工钱在这儿，拿好。"}
+      ],
+      "effects": [
+        {"type": "complete_quest", "quest_id": "blacksmith_delivery"}
+      ]
+    },
+    "fisherman_catch": {
+      "id": "quest_fisherman_catch",
+      "trigger": "quest_turn_in",
+      "quest_id": "fisherman_catch",
+      "lines": [
+        {"speaker": "老渔夫·杰克", "text": "三条鱼都钓上来了，手艺不错。"},
+        {"speaker": "老渔夫·杰克", "text": "这点谢礼你拿着。"}
+      ],
+      "effects": [
+        {"type": "complete_quest", "quest_id": "fisherman_catch"}
+      ]
+    },
+    "fisherman_master": {
+      "id": "quest_fisherman_master",
+      "trigger": "quest_turn_in",
+      "quest_id": "fisherman_master",
+      "lines": [
+        {"speaker": "老渔夫·杰克", "text": "十条鱼，再加一条金枪鱼，够格了。"},
+        {"speaker": "老渔夫·杰克", "text": "钓鱼大师的报酬，收下吧。"}
+      ],
+      "effects": [
+        {"type": "complete_quest", "quest_id": "fisherman_master"}
       ]
     }
   }

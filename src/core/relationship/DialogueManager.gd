@@ -113,6 +113,11 @@ func _disconnect_dialogue_box_signals() -> void:
 			_dialogue_box.choice_selected.disconnect(_on_choice_selected)
 
 
+func has_pending_turn_in(npc_id: String) -> bool:
+	var source_npc_id: String = DIALOGUE_ID_ALIASES.get(npc_id, npc_id)
+	return not _completed_turn_in_dialogues(source_npc_id).is_empty()
+
+
 func _completed_turn_in_dialogues(npc_id: String) -> Array:
 	var matches: Array = []
 	if QuestSystem == null:
@@ -126,7 +131,8 @@ func _completed_turn_in_dialogues(npc_id: String) -> Array:
 		var quest: Variant = QuestSystem.get_quest(quest_id)
 		if quest == null:
 			continue
-		if str(quest.quest_giver) != npc_id:
+		var giver := str(quest.quest_giver)
+		if DIALOGUE_ID_ALIASES.get(giver, giver) != npc_id:
 			continue
 		if QuestSystem.get_quest_state(quest_id) != QuestSystem.QuestState.COMPLETED:
 			continue

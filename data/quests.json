@@ -35,7 +35,7 @@
       "id": "first_harvest",
       "title": "第一次收获",
       "description": "种下希望，收获成果。完成你的第一次作物收获。",
-      "quest_giver": "mayor",
+      "quest_giver": "farmer_joe",
       "prerequisites": ["tutorial_farming"],
       "objectives": [
         {
@@ -127,7 +127,7 @@
       "id": "fisherman_catch",
       "title": "渔夫的挑战",
       "description": "渔夫想看看你的钓鱼技术。",
-      "quest_giver": "fisherman",
+      "quest_giver": "fisherman_old_jack",
       "prerequisites": ["village_introduction"],
       "objectives": [
         {
@@ -244,7 +244,7 @@
       "id": "mining_intro",
       "title": "矿洞探险",
       "description": "探索矿洞，寻找珍贵的矿石。",
-      "quest_giver": "blacksmith",
+      "quest_giver": "blacksmith_tom",
       "prerequisites": ["resource_gathering"],
       "objectives": [
         {
@@ -341,7 +341,7 @@
       "id": "fisherman_master",
       "title": "钓鱼大师",
       "description": "证明你的钓鱼技术已经达到大师级别。",
-      "quest_giver": "fisherman",
+      "quest_giver": "fisherman_old_jack",
       "prerequisites": ["fisherman_catch"],
       "objectives": [
         {
@@ -402,7 +402,7 @@
       "id": "blacksmith_delivery",
       "title": "铁匠的委托",
       "description": "铁匠需要一些矿石来打造新工具。",
-      "quest_giver": "blacksmith",
+      "quest_giver": "blacksmith_tom",
       "prerequisites": ["mining_intro"],
       "objectives": [
         {

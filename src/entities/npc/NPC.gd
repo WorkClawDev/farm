@@ -811,8 +811,13 @@ func interact() -> void:
 	interacted.emit(self)
 
 	if npc_id == "blacksmith_tom":
-		_open_tool_upgrade_ui()
-		return
+		var dialogue_manager = get_node_or_null("/root/DialogueManager")
+		var pending_turn_in := false
+		if dialogue_manager and dialogue_manager.has_method("has_pending_turn_in"):
+			pending_turn_in = bool(dialogue_manager.has_pending_turn_in(npc_id))
+		if dialogue_manager == null or not pending_turn_in:
+			_open_tool_upgrade_ui()
+			return
 
 	# 发射对话开始事件
 	var event_bus = get_node_or_null("/root/EventBus")

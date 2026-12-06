@@ -80,6 +80,7 @@ func _ready() -> void:
 	run_beach_spawn_tests()
 	run_quest_turnin_tests()
 	run_quest_multi_turnin_tests()
+	run_quest_turnin_batch1_tests()
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
 	run_village_north_grass_stop_tests()
@@ -5929,26 +5930,20 @@ func _quest_text_has_turn_in_prompt(text: String) -> bool:
 
 func _quest_turnin_no_dialogue_case() -> void:
 	QuestSystem.reset()
-	_quest_turnin_load_only("fisherman_catch")
+	_quest_turnin_load_only("village_hero")
 	var tracker: QuestTracker = load("res://src/ui/hud/QuestTracker.tscn").instantiate() as QuestTracker
 	add_child(tracker)
-	assert_true(QuestSystem.get_quest_state("fisherman_catch") == QuestSystem.QuestState.COMPLETED, "fisherman_catch 处于 COMPLETED")
+	assert_true(QuestSystem.get_quest_state("village_hero") == QuestSystem.QuestState.COMPLETED, "village_hero 处于 COMPLETED")
 	assert_true(not ("去找 镇长·威廉 提交" in tracker._objective.text), "没有交付对话的任务不含去找 镇长·威廉 提交")
 	assert_true(not _quest_text_has_turn_in_prompt(tracker._objective.text), "没有交付对话的任务不含提交提示")
-	tracker.free()
-	_quest_turnin_load_only("first_harvest")
-	var tracker_harvest: QuestTracker = load("res://src/ui/hud/QuestTracker.tscn").instantiate() as QuestTracker
-	add_child(tracker_harvest)
-	assert_true(not ("去找 镇长·威廉 提交" in tracker_harvest._objective.text), "quest_start 的 first_harvest 不含去找 镇长·威廉 提交")
-	assert_true(not _quest_text_has_turn_in_prompt(tracker_harvest._objective.text), "quest_start 的 first_harvest 不含提交提示")
 	var money_before: int = MoneySystem.get_money()
 	var started: bool = DialogueManager.start_dialogue("mayor")
 	if started:
-		assert_true(DialogueManager._current_dialogue_id != "quest_first_harvest", "找镇长不播放 first_harvest")
+		assert_true(DialogueManager._current_dialogue_id != "quest_village_hero", "找镇长不播放没有交付对话的任务")
 		DialogueManager.force_end_dialogue()
-	assert_true(MoneySystem.get_money() == money_before, "first_harvest 对话不发奖")
-	assert_true(QuestSystem.get_quest_state("first_harvest") == QuestSystem.QuestState.COMPLETED, "first_harvest 仍是 COMPLETED")
-	tracker_harvest.free()
+	assert_true(MoneySystem.get_money() == money_before, "没有交付对话的任务不发奖")
+	assert_true(QuestSystem.get_quest_state("village_hero") == QuestSystem.QuestState.COMPLETED, "village_hero 仍是 COMPLETED")
+	tracker.free()
 
 func run_quest_multi_turnin_tests() -> void:
 	print("\n--- Quest Multi Turn-in Tests ---")
@@ -6202,3 +6197,208 @@ func _quest_multi_turnin_only(done_id: String, other_id: String) -> void:
 	assert_true(QuestSystem.get_quest_state(other_id) == QuestSystem.QuestState.ACTIVE, "未完成的 %s 不交" % other_id)
 	assert_true(MoneySystem.get_money() == before_money + reward_money, "只加 %s 的钱" % done_id)
 	assert_true(QuestSystem.get_current_xp() == before_xp + reward_xp, "只加 %s 的经验" % done_id)
+
+func run_quest_turnin_batch1_tests() -> void:
+	print("\n--- Quest Turn-in Batch 1 Tests ---")
+	var quest_snap: Dictionary = QuestSystem.save_state()
+	var money_snap: int = MoneySystem.get_money()
+	var inv_snap: Dictionary = Inventory.save_state()
+	var pause_count_snap: int = TimeManager._pause_count
+	var paused_snap: bool = TimeManager.is_paused
+	var dialogue_snap: Dictionary = DialogueManager.save_state()
+	_quest_turnin_batch1_single("first_harvest", "farmer_joe", 200)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_single("mining_intro", "blacksmith_tom", 250)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_single("blacksmith_delivery", "blacksmith_tom", 300)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_single("fisherman_catch", "fisherman_old_jack", 150)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_single("fisherman_master", "fisherman_old_jack", 500)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_mayor_case()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_pair("mining_intro", "blacksmith_delivery", "blacksmith_tom", 550)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_pair("fisherman_catch", "fisherman_master", "fisherman_old_jack", 650)
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_names()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_blacksmith_interact()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	print("  Quest turn-in batch 1: All tests completed")
+
+
+func _quest_turnin_batch1_stash_prereqs(quest_ids: Array) -> Dictionary:
+	var saved: Dictionary = {}
+	for raw_id in quest_ids:
+		var quest_id := str(raw_id)
+		var quest: Variant = QuestSystem.get_quest(quest_id)
+		var prereqs: Array = []
+		if quest != null:
+			for prereq_id in quest.prerequisites:
+				prereqs.append(str(prereq_id))
+			quest.prerequisites.clear()
+			assert_true((quest.prerequisites as Array).is_empty(), "%s 前置暂时清空以便接受" % quest_id)
+		saved[quest_id] = prereqs
+	return saved
+
+
+func _quest_turnin_batch1_restore_prereqs(saved: Dictionary) -> void:
+	for raw_id in saved.keys():
+		var quest_id := str(raw_id)
+		var quest: Variant = QuestSystem.get_quest(quest_id)
+		if quest == null:
+			continue
+		var prereqs: Array = saved[quest_id]
+		quest.prerequisites.clear()
+		for prereq_id in prereqs:
+			quest.prerequisites.append(str(prereq_id))
+		assert_true((quest.prerequisites as Array).size() == prereqs.size(), "%s 前置已恢复" % quest_id)
+
+
+func _quest_turnin_batch1_reach(quest_id: String) -> void:
+	var saved: Dictionary = _quest_turnin_batch1_stash_prereqs([quest_id])
+	_quest_turnin_reach(quest_id)
+	_quest_turnin_batch1_restore_prereqs(saved)
+
+
+func _quest_turnin_batch1_reach_many(quest_ids: Array) -> void:
+	var saved: Dictionary = _quest_turnin_batch1_stash_prereqs(quest_ids)
+	_quest_multi_turnin_reach(quest_ids)
+	_quest_turnin_batch1_restore_prereqs(saved)
+
+
+func _quest_turnin_batch1_single(quest_id: String, npc_id: String, expected_money: int) -> void:
+	_quest_turnin_batch1_reach(quest_id)
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var rewards: Dictionary = quest.rewards as Dictionary
+	var reward_money: int = int(rewards.get("money", 0))
+	assert_true(reward_money == expected_money, "%s rewards.money 是 %d" % [quest_id, expected_money])
+	var before: int = MoneySystem.get_money()
+	var started: bool = DialogueManager.start_dialogue(npc_id)
+	assert_true(started, "%s 用 %s 开始交付对话" % [quest_id, npc_id])
+	if started:
+		assert_true(DialogueManager._current_dialogue_id == "quest_" + quest_id, "%s 播的是交付对话" % quest_id)
+		DialogueManager.force_end_dialogue()
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 变为 TURNED_IN" % quest_id)
+	assert_true(MoneySystem.get_money() == before + reward_money, "%s 金钱增加 %d" % [quest_id, reward_money])
+	if quest_id == "first_harvest":
+		assert_true(MoneySystem.get_money() == before + 200, "first_harvest 交付后金钱只 +200，没有多出 100")
+	var after: int = MoneySystem.get_money()
+	var replay: bool = DialogueManager.start_dialogue(npc_id)
+	if replay:
+		assert_true(DialogueManager._current_dialogue_id != "quest_" + quest_id, "%s 再对话不是交付" % quest_id)
+		DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == after, "%s 再对话不再发钱" % quest_id)
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 再对话仍是 TURNED_IN" % quest_id)
+
+
+func _quest_turnin_batch1_mayor_case() -> void:
+	_quest_turnin_batch1_reach("first_harvest")
+	var before: int = MoneySystem.get_money()
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "first_harvest 完成后仍能找镇长说话")
+	if started:
+		assert_true(DialogueManager._current_dialogue_id != "quest_first_harvest", "用 mayor 开对话不会播放 quest_first_harvest")
+		DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == before, "找镇长不给 first_harvest 的钱")
+	assert_true(QuestSystem.get_quest_state("first_harvest") == QuestSystem.QuestState.COMPLETED, "找镇长后 first_harvest 仍是 COMPLETED")
+
+
+func _quest_turnin_batch1_pair(quest_a: String, quest_b: String, npc_id: String, expected_sum: int) -> void:
+	_quest_turnin_batch1_reach_many([quest_a, quest_b])
+	var money_a: int = _quest_multi_turnin_reward_money(quest_a)
+	var money_b: int = _quest_multi_turnin_reward_money(quest_b)
+	assert_true(money_a + money_b == expected_sum, "%s 与 %s 的 money 之和是 %d" % [quest_a, quest_b, expected_sum])
+	var before: int = MoneySystem.get_money()
+	var started: bool = DialogueManager.start_dialogue(npc_id)
+	assert_true(started, "%s 与 %s 一次对话开始" % [quest_a, quest_b])
+	if started:
+		var count_a: int = 0
+		var count_b: int = 0
+		for effect_value in DialogueManager._turn_in_effects:
+			if effect_value is Dictionary:
+				var effect: Dictionary = effect_value
+				if str(effect.get("type", "")) == "complete_quest":
+					var effect_quest := str(effect.get("quest_id", ""))
+					if effect_quest == quest_a:
+						count_a += 1
+					elif effect_quest == quest_b:
+						count_b += 1
+		assert_true(count_a == 1 and count_b == 1, "%s 与 %s 各排一次 complete_quest" % [quest_a, quest_b])
+		DialogueManager.force_end_dialogue()
+	assert_true(QuestSystem.get_quest_state(quest_a) == QuestSystem.QuestState.TURNED_IN, "%s 已交付" % quest_a)
+	assert_true(QuestSystem.get_quest_state(quest_b) == QuestSystem.QuestState.TURNED_IN, "%s 已交付" % quest_b)
+	assert_true(MoneySystem.get_money() == before + expected_sum, "一次对话金钱 +%d" % expected_sum)
+	var after: int = MoneySystem.get_money()
+	assert_true(not QuestSystem.turn_in_quest(quest_a), "%s 再交返回 false" % quest_a)
+	assert_true(not QuestSystem.turn_in_quest(quest_b), "%s 再交返回 false" % quest_b)
+	assert_true(MoneySystem.get_money() == after, "再交钱不变")
+	var replay: bool = DialogueManager.start_dialogue(npc_id)
+	if replay:
+		DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == after, "第二次对话不再发钱")
+	assert_true(QuestSystem.get_quest_state(quest_a) == QuestSystem.QuestState.TURNED_IN, "第二次对话后 %s 仍是 TURNED_IN" % quest_a)
+	assert_true(QuestSystem.get_quest_state(quest_b) == QuestSystem.QuestState.TURNED_IN, "第二次对话后 %s 仍是 TURNED_IN" % quest_b)
+
+
+func _quest_turnin_batch1_blacksmith_interact() -> void:
+	var saved_time: float = TimeManager.current_time
+	_quest_turnin_batch1_reach_many(["mining_intro", "blacksmith_delivery"])
+	var before: int = MoneySystem.get_money()
+	TimeManager.current_time = 10.0
+	var packed := load("res://src/entities/npc/NPC.tscn") as PackedScene
+	assert_true(packed != null, "NPC 场景可以加载")
+	var tom = null
+	if packed != null:
+		tom = packed.instantiate() as NPC
+		tom.npc_id = "blacksmith_tom"
+		add_child(tom)
+		assert_true(tom.can_interact(), "上午的铁匠汤姆可以交互")
+		tom.interact()
+		var early_ui := get_tree().root.find_child("ToolUpgradeUI", true, false)
+		assert_true(DialogueManager.is_in_dialogue(), "待交付时铁匠交互进入对话")
+		assert_true(early_ui == null or not early_ui.visible, "待交付时没有可见的工具升级界面")
+		DialogueManager.force_end_dialogue()
+		assert_true(MoneySystem.get_money() == before + 550, "交付后金币正好 +550")
+		assert_true(QuestSystem.get_quest_state("mining_intro") == QuestSystem.QuestState.TURNED_IN, "mining_intro 已交付")
+		assert_true(QuestSystem.get_quest_state("blacksmith_delivery") == QuestSystem.QuestState.TURNED_IN, "blacksmith_delivery 已交付")
+		if tom.is_interacting:
+			tom.end_interaction()
+		TimeManager.current_time = 10.0
+		if tom.schedule:
+			tom.schedule.update(TimeManager.current_time, TimeManager.current_day, TimeManager.current_season)
+		tom.is_resting = false
+		assert_true(tom.can_interact(), "交付后上午的铁匠汤姆可以交互")
+		var leftover := get_tree().root.find_child("ToolUpgradeUI", true, false)
+		while leftover != null and is_instance_valid(leftover):
+			leftover.name = "StaleToolUpgradeUI_%d" % leftover.get_instance_id()
+			leftover = get_tree().root.find_child("ToolUpgradeUI", true, false)
+		var after: int = MoneySystem.get_money()
+		tom.interact()
+		var smith_ui := get_tree().root.find_child("ToolUpgradeUI", true, false)
+		assert_true(smith_ui != null and smith_ui.visible, "交付后再交互打开工具升级界面")
+		assert_true(not DialogueManager.is_in_dialogue(), "交付后再交互不进入对话")
+		assert_true(MoneySystem.get_money() == after, "再交互金币不变")
+		if smith_ui and smith_ui.has_method("close"):
+			smith_ui.close()
+		tom.free()
+		if smith_ui and is_instance_valid(smith_ui):
+			smith_ui.free()
+	TimeManager.current_time = saved_time
+
+
+func _quest_turnin_batch1_names() -> void:
+	_quest_turnin_batch1_name("fisherman_catch", "fisherman_old_jack", "老渔夫·杰克")
+	_quest_turnin_batch1_name("mining_intro", "blacksmith_tom", "铁匠·汤姆")
+	_quest_turnin_batch1_name("first_harvest", "farmer_joe", "农夫·乔")
+
+
+func _quest_turnin_batch1_name(quest_id: String, giver_id: String, giver_name: String) -> void:
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	var giver := str(quest.quest_giver)
+	assert_true(giver == giver_id, "%s 的 quest_giver 是 %s" % [quest_id, giver_id])
+	var prompt := QuestTracker.turn_in_prompt(quest_id, giver, true)
+	assert_true(prompt == "去找 %s 提交" % giver_name, "%s 提示含 %s" % [quest_id, giver_name])
+	assert_true(not (giver_id in prompt), "%s 提示不含 %s" % [quest_id, giver_id])
