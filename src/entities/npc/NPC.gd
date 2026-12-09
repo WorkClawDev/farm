@@ -823,6 +823,11 @@ func interact() -> void:
 	var event_bus = get_node_or_null("/root/EventBus")
 	if event_bus and event_bus.social:
 		event_bus.social.dialogue_started.emit(npc_id)
+	if npc_id == "blacksmith_tom":
+		# 交付对话没开起来（start_dialogue 返回 false 或找不到对话），退回工具升级界面，免得按了没反应。
+		var manager = get_node_or_null("/root/DialogueManager")
+		if manager == null or not manager.is_in_dialogue():
+			_open_tool_upgrade_ui()
 
 func _open_tool_upgrade_ui() -> void:
 	var ui = ToolUpgradeUIScript.present()

@@ -6475,6 +6475,8 @@ func run_quest_turnin_batch1_tests() -> void:
 	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
 	_quest_turnin_batch1_blacksmith_interact()
 	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_blacksmith_fallback()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
 	print("  Quest turn-in batch 1: All tests completed")
 
 
@@ -6638,6 +6640,44 @@ func _quest_turnin_batch1_blacksmith_interact() -> void:
 		tom.free()
 		if smith_ui and is_instance_valid(smith_ui):
 			smith_ui.free()
+	TimeManager.current_time = saved_time
+
+
+## 汤姆有待交任务、但交付对话开不起来时，退回工具升级界面，不能按了没反应。
+func _quest_turnin_batch1_blacksmith_fallback() -> void:
+	var saved_time: float = TimeManager.current_time
+	_quest_turnin_batch1_reach_many(["mining_intro", "blacksmith_delivery"])
+	var before: int = MoneySystem.get_money()
+	TimeManager.current_time = 10.0
+	var packed := load("res://src/entities/npc/NPC.tscn") as PackedScene
+	assert_true(packed != null, "NPC 场景可以加载")
+	if packed == null:
+		TimeManager.current_time = saved_time
+		return
+	var tom := packed.instantiate() as NPC
+	tom.npc_id = "blacksmith_tom"
+	add_child(tom)
+	assert_true(DialogueManager.has_pending_turn_in("blacksmith_tom"), "汤姆有待交任务")
+	var source_id: String = str(DialogueManager.DIALOGUE_ID_ALIASES.get("blacksmith_tom", "blacksmith_tom"))
+	var saved_dialogue: Variant = DialogueManager._dialogue_data.get(source_id)
+	DialogueManager._dialogue_data.erase(source_id)
+	assert_true(not DialogueManager.start_dialogue("blacksmith_tom"), "拿掉铁匠对话数据后 start_dialogue 返回 false")
+	assert_true(tom.can_interact(), "上午的铁匠汤姆可以交互")
+	tom.interact()
+	var smith_ui := get_tree().root.find_child("ToolUpgradeUI", true, false)
+	assert_true(not DialogueManager.is_in_dialogue(), "交付对话开失败时不卡在对话里")
+	assert_true(smith_ui != null and smith_ui.visible, "交付对话开失败时退回工具升级界面")
+	assert_true(MoneySystem.get_money() == before, "开失败不发奖励")
+	assert_true(QuestSystem.get_quest_state("blacksmith_delivery") == QuestSystem.QuestState.COMPLETED, "开失败任务仍待交")
+	if saved_dialogue != null:
+		DialogueManager._dialogue_data[source_id] = saved_dialogue
+	if smith_ui and smith_ui.has_method("close"):
+		smith_ui.close()
+	if smith_ui and is_instance_valid(smith_ui):
+		smith_ui.free()
+	if tom.is_interacting:
+		tom.end_interaction()
+	tom.free()
 	TimeManager.current_time = saved_time
 
 
