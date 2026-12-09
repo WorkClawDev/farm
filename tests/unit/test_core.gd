@@ -5693,7 +5693,8 @@ func run_village_north_grass_stop_tests() -> void:
 			var west_bottom: float = west_center.y + west_half.y
 			var east_bottom: float = east_center.y + east_half.y
 			# 人物被墙挡住时，脚底碰撞框（24x16，上沿在脚底上方 16px）顶着墙的下沿；
-			# 头顶在脚底上方 90px。镜头上限取 apply_camera_limits 设出来的 limit_top。
+			# 头顶高度按 Player.tscn 的 Sprite2D 贴图现算（约 128px），镜头上限取 apply_camera_limits 设出来的 limit_top。
+			# 现在余量正好是 0（-8 + 16 - 128 = -120），贴图再高就会挂，改贴图时要一起看北墙。
 			var camera := Camera2D.new()
 			map.apply_camera_limits(camera)
 			var limit_top: float = float(camera.limit_top)
