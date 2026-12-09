@@ -5597,32 +5597,69 @@ func run_village_house_door_tests() -> void:
 				var exit_bottom: float = center.y + half_size.y
 				var inside_exit: bool = spawn.x >= exit_left and spawn.x <= exit_right and spawn.y >= exit_top and spawn.y <= exit_bottom
 				assert_true(not inside_exit, "from_house 落点在 ToPlayerHouseArea 碰撞矩形之外")
-	var player_script: Script = load("res://src/entities/player/Player.gd") as Script
-	var source: String = player_script.source_code
-	if source.is_empty():
-		var player_file: FileAccess = FileAccess.open("res://src/entities/player/Player.gd", FileAccess.READ)
-		if player_file != null:
-			source = player_file.get_as_text()
-			player_file.close()
-	var lines: PackedStringArray = source.replace("\r", "").split("\n")
-	var in_dispatch: bool = false
-	var npc_line: int = -1
-	var building_line: int = -1
-	for index in range(lines.size()):
-		var line: String = lines[index]
-		if not in_dispatch:
-			if line.begins_with("func _dispatch_interact"):
-				in_dispatch = true
-			continue
-		if line.begins_with("func "):
-			break
-		if npc_line < 0 and "npc_in_range" in line:
-			npc_line = index + 1
-		if building_line < 0 and "building_in_range" in line:
-			building_line = index + 1
-	assert_true(npc_line > 0 and building_line > npc_line, "Player._dispatch_interact 里 npc_in_range（第 %d 行）先于 building_in_range（第 %d 行）" % [npc_line, building_line])
+	_village_door_priority_behavior()
 	village.free()
 	print("  Village house door: All tests completed")
+
+func _village_door_priority_behavior() -> void:
+	# 行为测试：NPC 和门（建筑）同时在范围内时，按交互键只找 NPC；没有 NPC 时才进门。
+	var holder := Node2D.new()
+	add_child(holder)
+	var player: Player = (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	holder.add_child(player)
+	player.global_position = Vector2.ZERO
+	var npc := DoorPriorityNpcStub.new()
+	holder.add_child(npc)
+	npc.global_position = Vector2(16, 0)
+	var door := DoorPriorityBuildingStub.new()
+	holder.add_child(door)
+	player.nearby_npcs.clear()
+	player.nearby_npcs.append(npc)
+	player.building_in_range = door
+	player._dispatch_interact()
+	assert_true(npc.interact_calls == 1, "NPC 和门都在范围内：NPC 被交互 1 次")
+	assert_true(door.interact_calls == 0, "NPC 和门都在范围内：门没被交互")
+	player.nearby_npcs.clear()
+	player.npc_in_range = null
+	player.building_in_range = door
+	player._dispatch_interact()
+	assert_true(npc.interact_calls == 1, "只剩门时：NPC 不再被交互")
+	assert_true(door.interact_calls == 1, "只剩门时：门被交互 1 次")
+	player.building_in_range = null
+	holder.free()
+
+class DoorPriorityNpcStub extends NPC:
+	var interact_calls: int = 0
+
+	func _ready() -> void:
+		pass
+
+	func _physics_process(_delta: float) -> void:
+		pass
+
+	func face_position(_target_pos: Vector2) -> void:
+		pass
+
+	func interact() -> void:
+		interact_calls += 1
+
+class DoorPriorityBuildingStub extends Node:
+	var interact_calls: int = 0
+
+	func interact() -> void:
+		interact_calls += 1
+
+func _player_sprite_head_height() -> float:
+	# 贴图头顶到脚底（Player 原点）的距离：按 Sprite2D 的帧高、offset、position、scale 算。
+	var probe: Player = (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	var sprite: Sprite2D = probe.get_node_or_null("Sprite2D") as Sprite2D
+	var height := 0.0
+	if sprite != null and sprite.texture != null:
+		var frame_h: float = float(sprite.texture.get_height()) / float(maxi(sprite.vframes, 1))
+		var top_local: float = sprite.offset.y - (frame_h * 0.5 if sprite.centered else 0.0)
+		height = -(sprite.position.y + top_local * sprite.scale.y)
+	probe.free()
+	return height
 
 func run_village_north_grass_stop_tests() -> void:
 	print("\n--- Village North Grass Stop Tests ---")
@@ -5642,7 +5679,6 @@ func run_village_north_grass_stop_tests() -> void:
 	assert_true(west != null, "NorthGrassStopWest 存在")
 	assert_true(east != null, "NorthGrassStopEast 存在")
 	if map != null and west != null and east != null:
-		var map_top: float = map.get_global_world_rect().position.y
 		var west_shape_node: CollisionShape2D = west.get_node_or_null("CollisionShape2D") as CollisionShape2D
 		var east_shape_node: CollisionShape2D = east.get_node_or_null("CollisionShape2D") as CollisionShape2D
 		var west_rect_shape: RectangleShape2D = west_shape_node.shape as RectangleShape2D if west_shape_node != null else null
@@ -5656,8 +5692,29 @@ func run_village_north_grass_stop_tests() -> void:
 			var east_half: Vector2 = east_rect_shape.size * 0.5
 			var west_bottom: float = west_center.y + west_half.y
 			var east_bottom: float = east_center.y + east_half.y
-			assert_true(west_bottom >= map_top + 64.0, "NorthGrassStopWest 全局下沿不低于地图上沿加 64")
-			assert_true(east_bottom >= map_top + 64.0, "NorthGrassStopEast 全局下沿不低于地图上沿加 64")
+			# 人物被墙挡住时，脚底碰撞框（24x16，上沿在脚底上方 16px）顶着墙的下沿；
+			# 头顶在脚底上方 90px。镜头上限取 apply_camera_limits 设出来的 limit_top。
+			var camera := Camera2D.new()
+			map.apply_camera_limits(camera)
+			var limit_top: float = float(camera.limit_top)
+			camera.free()
+			var player_shape: RectangleShape2D = null
+			var player_shape_offset: Vector2 = Vector2.ZERO
+			var player_probe: Player = (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+			var player_shape_node: CollisionShape2D = player_probe.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if player_shape_node != null:
+				player_shape = player_shape_node.shape as RectangleShape2D
+				player_shape_offset = player_shape_node.position
+			player_probe.free()
+			assert_true(player_shape != null, "人物脚底碰撞是矩形")
+			if player_shape != null:
+				var feet_to_box_top: float = -(player_shape_offset.y - player_shape.size.y * 0.5)
+				var player_height: float = _player_sprite_head_height()
+				assert_true(player_height >= 120.0, "人物身高按贴图算出约 128px（实际 %.1f）" % player_height)
+				var west_head_y: float = west_bottom + feet_to_box_top - player_height
+				var east_head_y: float = east_bottom + feet_to_box_top - player_height
+				assert_true(west_head_y >= limit_top, "被 NorthGrassStopWest 挡住时人物头顶（y=%.1f）不高于镜头上限 limit_top（%.1f）" % [west_head_y, limit_top])
+				assert_true(east_head_y >= limit_top, "被 NorthGrassStopEast 挡住时人物头顶（y=%.1f）不高于镜头上限 limit_top（%.1f）" % [east_head_y, limit_top])
 			var area: Area2D = village.get_node_or_null("TransitionAreas/ToForestArea") as Area2D
 			assert_true(area != null, "ToForestArea 存在")
 			if area != null:

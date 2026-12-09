@@ -393,7 +393,7 @@ preset = SubResource("Resource_c8hvq")
 shape = SubResource("RectangleShape2D_av0sh")
 
 [node name="NorthGrassStopWest" type="StaticBody2D" parent="Collision" unique_id=913746285]
-position = Vector2(235, 36)
+position = Vector2(235, 76)
 collision_mask = 0
 script = ExtResource("11_24qou")
 preset = SubResource("Resource_c8hvq")
@@ -402,7 +402,7 @@ preset = SubResource("Resource_c8hvq")
 shape = SubResource("RectangleShape2D_ngw72")
 
 [node name="NorthGrassStopEast" type="StaticBody2D" parent="Collision" unique_id=746128903]
-position = Vector2(967, 36)
+position = Vector2(967, 76)
 collision_mask = 0
 script = ExtResource("11_24qou")
 preset = SubResource("Resource_c8hvq")
