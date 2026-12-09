@@ -59,6 +59,7 @@ func _run() -> void:
 	await _settle(10)
 	await _check_npc_points()
 	await _check_exits()
+	await _check_roof_wedge()
 	await _check_prompts()
 	await _check_mine_floors()
 	_check_dialogue_data()
@@ -417,6 +418,33 @@ func _check_exits() -> void:
 	var moved := p.global_position.x - held_pos.x
 	_release_moves()
 	_record("农场→村庄时一直按着 →：停在落点 %s，松开再按才走（走了 %d）" % [held_pos.round(), int(moved)], held_pos.distance_to(ARRIVALS["Village/from_farm"]) < 4.0 and moved > 8.0)
+
+
+## 村庄北沿窄缝：西北房子屋顶斜边（RoofCollision，尖顶 y=-20）伸进北墙下沿（y=-8）。
+## 玩家顶在斜边和北墙之间只按 ↓，要沿斜边滑到房子主体上沿（y=15）为止，
+## 不能像 Grounded 移动模式那样把斜边当地面卡住（脚点只从 8 动到 9.3）。
+## 房子主体在正下方，只按 ↓ 本来就过不去，这里不要求穿过去。
+func _check_roof_wedge() -> void:
+	for start in [Vector2(119, 9), Vector2(268, 9)]:
+		await _enter(VILLAGE, "from_forest")
+		var scene := current_scene as Node2D
+		var player := scene.get_node("Player") as CharacterBody2D
+		for npc in scene.find_children("*", "CharacterBody2D", true, false):
+			if npc != player:
+				npc.collision_layer = 0
+		player.global_position = start
+		await _physics(2)
+		Input.action_press("move_up")
+		await _physics(20)
+		_release_moves()
+		await _physics(2)
+		var wedged := player.global_position
+		Input.action_press("move_down")
+		await _physics(60)
+		_release_moves()
+		var now := player.global_position
+		var outward: float = (wedged.x - now.x) if start.x < 195.0 else (now.x - wedged.x)
+		_record("村庄北沿窄缝 x≈%d：顶在屋顶斜边 %s 只按 ↓，沿斜边滑到房子上沿 %s" % [int(start.x), wedged.round(), now.round()], wedged.y < 10.0 and now.y >= 14.0 and outward >= 4.0)
 
 
 ## The exit areas lie inside the camera limits (visible) and inside the boundary walls.

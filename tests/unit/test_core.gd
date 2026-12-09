@@ -26,6 +26,7 @@ func _ready() -> void:
 	run_player_visual_tests()
 	run_npc_sheet_tests()
 	run_npc_prompt_player_head_tests()
+	run_player_floating_motion_tests()
 	run_map_editor_resource_tests()
 	run_season_regrow_shop_tests()
 	run_debug_launch_parse_tests()
@@ -588,6 +589,28 @@ func run_npc_prompt_player_head_tests() -> void:
 	joe.free()
 	GameManager.player = saved_player
 	print("  NPC prompt player head: All tests completed")
+
+func run_player_floating_motion_tests() -> void:
+	print("\n[Player Floating Motion Tests]")
+	# 俯视角：Player 必须是 Floating。Grounded 下屋顶斜边会被当成「地面」，单按 ↓ 卡在北墙和斜边的尖角里。
+	var player_packed := load("res://src/entities/player/Player.tscn") as PackedScene
+	assert_true(player_packed != null, "Player 场景可以加载")
+	if player_packed == null:
+		return
+	var probe := player_packed.instantiate() as Player
+	assert_true(probe.motion_mode == CharacterBody2D.MOTION_MODE_FLOATING, "Player 实例是 Floating 移动模式")
+	probe.free()
+	for map_path in ["res://src/world/maps/Farm.tscn", "res://src/world/maps/Village.tscn", "res://src/world/maps/Forest.tscn", "res://src/world/maps/Mine.tscn", "res://src/world/maps/Beach.tscn", "res://src/world/maps/PlayerHouse.tscn"]:
+		var map_packed := load(map_path) as PackedScene
+		if map_packed == null:
+			assert_true(false, "%s 可以加载" % map_path)
+			continue
+		var map_root := map_packed.instantiate()
+		var map_player := map_root.get_node_or_null("Player") as CharacterBody2D
+		assert_true(map_player != null and map_player.motion_mode == CharacterBody2D.MOTION_MODE_FLOATING, "%s 里的 Player 没把 Floating 覆盖掉" % map_path.get_file())
+		map_root.free()
+	# 尖角卡位的实际移动在 tests/integration/test_map_walk.gd（要真物理帧，这里 _ready 里 delta 为 0）。
+	print("  Player floating motion: All tests completed")
 
 func _spawn_sheet_npc(packed: PackedScene, npc_id: String) -> NPC:
 	var npc := packed.instantiate() as NPC
