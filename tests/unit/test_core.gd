@@ -25,6 +25,7 @@ func _ready() -> void:
 	run_quest_system_tests()
 	run_player_visual_tests()
 	run_npc_sheet_tests()
+	run_npc_prompt_player_head_tests()
 	run_map_editor_resource_tests()
 	run_season_regrow_shop_tests()
 	run_debug_launch_parse_tests()
@@ -538,6 +539,43 @@ func run_npc_sheet_tests() -> void:
 	joe.free()
 	tom.free()
 	print("  NPC sheets: All tests completed")
+
+## NPC「Space」气泡：玩家在南边时位置不变；玩家站到 NPC 北边时抬到玩家头顶上方，不压人。
+func run_npc_prompt_player_head_tests() -> void:
+	print("\n[NPC Prompt Player Head Tests]")
+	var packed := load("res://src/entities/npc/NPC.tscn") as PackedScene
+	var player_packed := load("res://src/entities/player/Player.tscn") as PackedScene
+	assert_true(packed != null and player_packed != null, "NPC 和 Player 场景可以加载")
+	if packed == null or player_packed == null:
+		return
+	var saved_player = GameManager.player
+	var joe := _spawn_sheet_npc(packed, "farmer_joe")
+	joe.global_position = Vector2(400, 400)
+	var player := player_packed.instantiate() as Player
+	add_child(player)
+	var prompt := joe.get_node("InteractPrompt") as InteractPrompt
+	assert_true(prompt != null and prompt.bubble != null, "乔有 InteractPrompt 气泡")
+	if prompt != null and prompt.bubble != null:
+		prompt.bubble.reset_size()
+		var size: Vector2 = prompt.bubble.size
+		var old_pos := Vector2(-size.x * 0.5, -size.y)
+		var sprite := player.get_node("Sprite2D") as Sprite2D
+		var head_y: float = InteractPrompt.player_head_y(player)
+		var frame_rect: Rect2 = sprite.get_rect()
+		assert_true(is_equal_approx(head_y, frame_rect.position.y * Player.SPRITE_BASE_SCALE.y) and head_y < -32.0, "玩家头高按贴图现算（%.1f）" % head_y)
+		player.global_position = joe.global_position + Vector2(0, 80)
+		assert_true(prompt._bubble_position_for(player) == old_pos, "玩家在 NPC 南边时气泡位置跟原来一样")
+		player.global_position = joe.global_position + Vector2(0, -40)
+		var north_pos: Vector2 = prompt._bubble_position_for(player)
+		assert_true(north_pos.x == old_pos.x and north_pos.y < old_pos.y, "玩家在 NPC 北边时气泡往上抬，水平不变")
+		var bubble_rect := Rect2(prompt.to_global(north_pos), size)
+		var body_rect := Rect2(player.to_global(frame_rect.position * Player.SPRITE_BASE_SCALE), frame_rect.size * Player.SPRITE_BASE_SCALE)
+		assert_true(not bubble_rect.intersects(body_rect), "玩家在 NPC 北边时气泡不和玩家重叠")
+		assert_true(is_equal_approx(bubble_rect.end.y, body_rect.position.y - InteractPrompt.PLAYER_HEAD_GAP), "气泡底边在玩家头顶上方留 %.0fpx" % InteractPrompt.PLAYER_HEAD_GAP)
+	player.free()
+	joe.free()
+	GameManager.player = saved_player
+	print("  NPC prompt player head: All tests completed")
 
 func _spawn_sheet_npc(packed: PackedScene, npc_id: String) -> NPC:
 	var npc := packed.instantiate() as NPC

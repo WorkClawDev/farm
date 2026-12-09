@@ -23,6 +23,8 @@ const GROUP := &"interact_prompts"
 const CACHE_META := &"interact_prompt_winner"
 ## HUD panels (quest tracker) a bubble must not hide behind; it flips below its target then.
 const AVOID_GROUP := &"interact_prompt_avoid"
+## Space between the player's head and an NPC bubble lifted above it.
+const PLAYER_HEAD_GAP := 6.0
 
 ## Short verb after the key, e.g. "出货"; empty = key only (NPCs).
 var action_text := ""
@@ -163,7 +165,7 @@ func _process(_delta: float) -> void:
 ## The coop sits under the quest panel when the camera is at the farm's top-left
 ## corner; show the bubble below the target instead of behind the panel.
 func _avoid_hud() -> void:
-	var above := Vector2(-bubble.size.x * 0.5, -bubble.size.y)
+	var above := _bubble_position_for(get_tree().get_first_node_in_group("player") as Node2D)
 	var on_screen := get_global_transform_with_canvas() * Rect2(above, bubble.size)
 	for panel in get_tree().get_nodes_in_group(AVOID_GROUP):
 		if panel is Control and panel.is_visible_in_tree() and panel.get_global_rect().intersects(on_screen):
@@ -191,4 +193,32 @@ func _refresh_key() -> void:
 
 ## Bubble sits centred above this node's position (its bottom edge on the anchor).
 func _place_bubble() -> void:
-	bubble.position = Vector2(-bubble.size.x * 0.5, -bubble.size.y)
+	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D if is_inside_tree() else null
+	bubble.position = _bubble_position_for(player)
+
+
+## Bubble top-left in this node's space: centred, bottom edge on the higher of this
+## anchor and (NPC bubbles only) the player's head minus PLAYER_HEAD_GAP, so a player
+## standing north of the NPC is not covered by it. Interaction range is untouched.
+func _bubble_position_for(player: Node2D) -> Vector2:
+	var size := bubble.size if bubble else Vector2.ZERO
+	var bottom := 0.0
+	if priority == PRIORITY_NPC and player != null and is_instance_valid(player) and player != get_parent():
+		var head := to_local(player.to_global(Vector2(0.0, player_head_y(player)))).y
+		bottom = minf(0.0, head - PLAYER_HEAD_GAP)
+	return Vector2(-size.x * 0.5, bottom - size.y)
+
+
+## Top of the player's drawn frame in the player's space, from its Sprite2D texture
+## and rest scale (SPRITE_BASE_SCALE when the script has one), ignoring walk bob.
+static func player_head_y(player: Node2D) -> float:
+	var sprite := player.get_node_or_null("Sprite2D") as Sprite2D
+	if sprite == null or sprite.texture == null:
+		return -64.0
+	var scale_y := absf(sprite.scale.y)
+	var script: Script = player.get_script() as Script
+	if script:
+		var base: Variant = script.get_script_constant_map().get("SPRITE_BASE_SCALE")
+		if base is Vector2:
+			scale_y = absf((base as Vector2).y)
+	return sprite.get_rect().position.y * scale_y
