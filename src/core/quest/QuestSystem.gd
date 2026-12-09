@@ -79,6 +79,13 @@ var _completed_quests: Array[String] = []
 
 # 追踪的最大任务数量
 const MAX_TRACKED_QUESTS: int = 5
+## NPC 节点 id 与任务数据里登记的 id 不一致时，按这张表统一成任务数据里的叫法。
+const QUEST_NPC_ALIASES := {
+	"shopkeeper_lily": "shopkeeper",
+	"farmer_joe": "farmer",
+	"fisherman_old_jack": "fisherman",
+	"blacksmith_tom": "blacksmith",
+}
 
 # 经验系统
 signal experience_gained(amount: int, total: int)
@@ -269,11 +276,16 @@ func get_all_quest_ids() -> Array:
 	return _quest_database.keys()
 
 ## 鍏煎 API锛氭寜 NPC 鑾峰彇浠诲姟
+## 把 NPC id 统一成任务数据里的叫法（farmer_joe -> farmer）。
+func _quest_npc_key(npc_id: String) -> String:
+	return str(QUEST_NPC_ALIASES.get(npc_id, npc_id))
+
 func get_quests_by_npc(npc_id: String) -> Array:
 	var result: Array = []
+	var target_id := _quest_npc_key(npc_id)
 	for quest_id in _quest_database.keys():
 		var quest: QuestData = _quest_database[quest_id]
-		if quest.quest_giver == npc_id:
+		if _quest_npc_key(quest.quest_giver) == target_id:
 			result.append(get_quest_data(quest_id))
 	return result
 
@@ -759,12 +771,7 @@ func _on_item_added(item_id: String, quantity: int) -> void:
 					update_objective_progress(quest_id, i, new_items)
 
 func _on_dialogue_ended(npc_id: String) -> void:
-	var quest_target_aliases := {
-		"shopkeeper_lily": "shopkeeper",
-		"farmer_joe": "farmer",
-		"fisherman_old_jack": "fisherman",
-	}
-	var target_id: String = quest_target_aliases.get(npc_id, npc_id)
+	var target_id: String = _quest_npc_key(npc_id)
 	# 检查对话目标
 	for quest_id in _active_quests:
 		var quest: QuestData = get_quest(quest_id)

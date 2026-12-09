@@ -409,7 +409,7 @@
           "type": "deliver",
           "target": "stone",
           "required": 20,
-          "npc_id": "blacksmith",
+          "npc_id": "blacksmith_tom",
           "description": "将20个石头交给铁匠"
         }
       ],

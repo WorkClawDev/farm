@@ -82,6 +82,7 @@ func _ready() -> void:
 	run_quest_multi_turnin_tests()
 	run_quest_turnin_batch1_tests()
 	run_dialogue_esc_cancel_tests()
+	run_quest_npc_alias_tests()
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
 	run_village_north_grass_stop_tests()
@@ -5834,6 +5835,54 @@ func _dialogue_finish_normally() -> void:
 	if DialogueManager._dialogue_box:
 		DialogueManager._dialogue_box.hide_dialogue()
 	DialogueManager._on_dialogue_finished()
+
+
+func _quest_ids_of(quests: Array) -> Array:
+	var ids: Array = []
+	for quest_data in quests:
+		ids.append(str((quest_data as Dictionary).get("id", "")))
+	return ids
+
+
+## 任务 NPC 别名：NPC 节点 id（farmer_joe / blacksmith_tom）与任务数据里登记的 id 要能对上。
+func run_quest_npc_alias_tests() -> void:
+	print("\n--- Quest NPC Alias Tests ---")
+	var farmer_expected: Array = []
+	var blacksmith_expected: Array = []
+	for quest_id in QuestSystem.get_all_quest_ids():
+		var giver: String = QuestSystem.get_quest(quest_id).quest_giver
+		if giver == "farmer" or giver == "farmer_joe":
+			farmer_expected.append(quest_id)
+		elif giver == "blacksmith" or giver == "blacksmith_tom":
+			blacksmith_expected.append(quest_id)
+	assert_true(farmer_expected.size() >= 2, "任务数据里有登记在 farmer 名下的任务")
+	assert_true(blacksmith_expected.has("blacksmith_delivery"), "blacksmith_delivery 登记在铁匠名下")
+	for npc_id in ["farmer_joe", "farmer"]:
+		var ids := _quest_ids_of(QuestSystem.get_quests_by_npc(npc_id))
+		ids.sort()
+		var expected := farmer_expected.duplicate()
+		expected.sort()
+		assert_true(ids == expected, "get_quests_by_npc(%s) 查到农夫名下全部任务" % npc_id)
+	for npc_id in ["blacksmith_tom", "blacksmith"]:
+		var ids := _quest_ids_of(QuestSystem.get_quests_by_npc(npc_id))
+		ids.sort()
+		var expected := blacksmith_expected.duplicate()
+		expected.sort()
+		assert_true(ids == expected, "get_quests_by_npc(%s) 查到铁匠名下全部任务" % npc_id)
+	assert_true(QuestSystem.get_quests_by_npc("nobody_here").is_empty(), "不存在的 NPC 查不到任务")
+	assert_true(not _quest_ids_of(QuestSystem.get_quests_by_npc("farmer_joe")).has("blacksmith_delivery"), "农夫查不到铁匠的任务")
+
+	var delivery: Variant = QuestSystem.get_quest("blacksmith_delivery")
+	assert_true(delivery != null, "blacksmith_delivery 存在")
+	if delivery == null:
+		return
+	var objective: Dictionary = (delivery.objectives as Array)[0]
+	assert_true(str(objective.get("npc_id", "")) == "blacksmith_tom", "blacksmith_delivery 交付目标 npc_id 是 blacksmith_tom")
+	assert_true(QuestSystem._get_npc_name(str(objective.get("npc_id", ""))) == "铁匠·汤姆", "交付目标 npc_id 解析成铁匠·汤姆")
+	assert_true(int(objective.get("required", 0)) == 20 and str(objective.get("target", "")) == "stone", "交付目标仍是 20 个石头")
+	assert_true(int((delivery.rewards as Dictionary).get("money", 0)) == 300, "blacksmith_delivery 奖励金额没变")
+	assert_true(Array(delivery.prerequisites) == ["mining_intro"], "blacksmith_delivery 前置条件没变")
+	print("  Quest NPC alias: All tests completed")
 
 
 func run_dialogue_esc_cancel_tests() -> void:
