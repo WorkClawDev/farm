@@ -4,6 +4,8 @@ class_name DialogueBox
 signal dialogue_finished
 signal dialogue_advanced
 signal choice_selected(choice_index: int)
+## 中途按 Esc 关掉（不算聊完）
+signal dialogue_cancelled
 
 @onready var background: PanelContainer = $NinePatchRect
 @onready var portrait: TextureRect = $NinePatchRect/Layout/Portrait
@@ -204,6 +206,16 @@ func _end_dialogue() -> void:
 	print("[DialogueBox] Dialogue ended")
 
 
+## 中途关掉对话框：只发 dialogue_cancelled，不发 dialogue_finished。
+func cancel_dialogue() -> void:
+	if not visible:
+		return
+	_hide_choices()
+	hide_dialogue()
+	dialogue_cancelled.emit()
+	print("[DialogueBox] Dialogue cancelled")
+
+
 func _toggle_history() -> void:
 	history_panel.visible = not history_panel.visible
 	if history_panel.visible:
@@ -248,6 +260,10 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 			_toggle_history()
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		cancel_dialogue()
+		get_viewport().set_input_as_handled()
 		return
 	if has_choices:
 		if event.is_action_pressed("ui_up"):

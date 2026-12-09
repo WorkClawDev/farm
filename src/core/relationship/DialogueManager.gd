@@ -104,6 +104,7 @@ func _connect_dialogue_box_signals() -> void:
 	if _dialogue_box:
 		_dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 		_dialogue_box.choice_selected.connect(_on_choice_selected)
+		_dialogue_box.dialogue_cancelled.connect(_on_dialogue_cancelled)
 
 func _disconnect_dialogue_box_signals() -> void:
 	if _dialogue_box:
@@ -111,6 +112,8 @@ func _disconnect_dialogue_box_signals() -> void:
 			_dialogue_box.dialogue_finished.disconnect(_on_dialogue_finished)
 		if _dialogue_box.choice_selected.is_connected(_on_choice_selected):
 			_dialogue_box.choice_selected.disconnect(_on_choice_selected)
+		if _dialogue_box.dialogue_cancelled.is_connected(_on_dialogue_cancelled):
+			_dialogue_box.dialogue_cancelled.disconnect(_on_dialogue_cancelled)
 
 
 func has_pending_turn_in(npc_id: String) -> bool:
@@ -410,6 +413,14 @@ func _get_npc_name(npc_id: String) -> String:
 
 ## 对话结束回调
 func _on_dialogue_finished() -> void:
+	_finish_dialogue(true)
+
+## 中途按 Esc 关掉对话：待发的交任务奖励不发，任务留着，下次再聊还能交。
+func _on_dialogue_cancelled() -> void:
+	_finish_dialogue(false)
+
+## 收尾对话。只有正常聊完（apply_turn_in_effects 为 true）才发交任务的奖励。
+func _finish_dialogue(apply_turn_in_effects: bool) -> void:
 	if not _is_in_dialogue:
 		return
 	_resume_dialogue_clock()
@@ -420,7 +431,7 @@ func _on_dialogue_finished() -> void:
 	_is_in_dialogue = false
 	_current_npc_id = ""
 	_current_dialogue_id = ""
-	if not turn_in_effects.is_empty():
+	if apply_turn_in_effects and not turn_in_effects.is_empty():
 		_trigger_effects(turn_in_effects)
 
 	dialogue_ended.emit(npc_id)
@@ -616,7 +627,8 @@ func is_in_dialogue() -> bool:
 func force_end_dialogue() -> void:
 	if _dialogue_box:
 		_dialogue_box.hide_dialogue()
-	_on_dialogue_finished()
+	# 强制结束不算聊完，不发交任务奖励。
+	_finish_dialogue(false)
 
 ## 保存状态
 func save_state() -> Dictionary:

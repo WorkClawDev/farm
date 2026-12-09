@@ -81,6 +81,7 @@ func _ready() -> void:
 	run_quest_turnin_tests()
 	run_quest_multi_turnin_tests()
 	run_quest_turnin_batch1_tests()
+	run_dialogue_esc_cancel_tests()
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
 	run_village_north_grass_stop_tests()
@@ -5827,6 +5828,110 @@ func _quest_turnin_restore(quest_snap: Dictionary, money_snap: Dictionary, inv_s
 	DialogueManager.load_state(dialogue_snap)
 
 
+## 测试里模拟“正常聊完”：对话框收起后走 dialogue_finished 的处理，会发交任务奖励。
+## force_end_dialogue 现在是强制结束，不发奖励，交付类断言不能再用它收尾。
+func _dialogue_finish_normally() -> void:
+	if DialogueManager._dialogue_box:
+		DialogueManager._dialogue_box.hide_dialogue()
+	DialogueManager._on_dialogue_finished()
+
+
+func run_dialogue_esc_cancel_tests() -> void:
+	print("\n--- Dialogue Esc Cancel Tests ---")
+	var quest_snap: Dictionary = QuestSystem.save_state()
+	var money_snap: Dictionary = MoneySystem.save_state()
+	var inv_snap: Dictionary = Inventory.save_state()
+	var pause_count_snap: int = TimeManager._pause_count
+	var paused_snap: bool = TimeManager.is_paused
+	var dialogue_snap: Dictionary = DialogueManager.save_state()
+	var prev_box: DialogueBox = DialogueManager._dialogue_box
+	var box: DialogueBox = load("res://src/ui/dialogs/DialogueBox.tscn").instantiate() as DialogueBox
+	add_child(box)
+	DialogueManager.set_dialogue_box(box)
+	_dialogue_esc_cancel_case(box, "village_introduction")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_dialogue_esc_finish_case(box, "village_introduction")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_dialogue_force_end_case(box, "village_introduction")
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	DialogueManager.set_dialogue_box(prev_box)
+	box.free()
+	print("  Dialogue Esc cancel: All tests completed")
+
+
+func _dialogue_esc_start_turn_in(quest_id: String) -> bool:
+	DialogueManager.set_flag("met_mayor", true)
+	var turn_in_id := str(DialogueManager._quest_dialogues[quest_id].get("id", ""))
+	var started: bool = DialogueManager.start_dialogue("mayor")
+	assert_true(started, "%s 找镇长开始交付对话" % quest_id)
+	if started:
+		assert_true(DialogueManager._current_dialogue_id == turn_in_id, "%s 播的是交付对话" % quest_id)
+		assert_true(not DialogueManager._turn_in_effects.is_empty(), "%s 交付对话排了待发奖励" % quest_id)
+	return started
+
+
+func _dialogue_esc_reward_money(quest_id: String) -> int:
+	var quest: Variant = QuestSystem.get_quest(quest_id)
+	return int((quest.rewards as Dictionary).get("money", 0))
+
+
+## 中途按 Esc：奖励不发、任务不算交；关掉后再聊还能正常交。
+func _dialogue_esc_cancel_case(box: DialogueBox, quest_id: String) -> void:
+	_quest_turnin_reach(quest_id)
+	var reward_money := _dialogue_esc_reward_money(quest_id)
+	assert_true(reward_money > 0, "%s 交付奖励金币为正" % quest_id)
+	var money_before: int = MoneySystem.get_money()
+	if not _dialogue_esc_start_turn_in(quest_id):
+		return
+	assert_true(box.visible, "交付对话时对话框可见")
+	var esc := InputEventAction.new()
+	esc.action = &"ui_cancel"
+	esc.pressed = true
+	# 历史面板开着时 Esc 只关历史，不关对话。
+	box._toggle_history()
+	box._input(esc)
+	assert_true(not box.history_panel.visible, "历史面板开着时 Esc 先关历史")
+	assert_true(DialogueManager.is_in_dialogue() and box.visible, "关历史的 Esc 不结束对话")
+	box._input(esc)
+	assert_true(not DialogueManager.is_in_dialogue(), "中途按 Esc 结束对话")
+	assert_true(not box.visible, "中途按 Esc 收起对话框")
+	assert_true(DialogueManager._turn_in_effects.is_empty(), "Esc 后待发奖励清空")
+	assert_true(MoneySystem.get_money() == money_before, "中途按 Esc 金币不变")
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.COMPLETED, "中途按 Esc 任务仍是 COMPLETED，不算交掉")
+	if not _dialogue_esc_start_turn_in(quest_id):
+		return
+	box._end_dialogue()
+	assert_true(not DialogueManager.is_in_dialogue(), "关掉后再聊能聊完")
+	assert_true(MoneySystem.get_money() == money_before + reward_money, "关掉后再聊交付发一次奖励")
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "关掉后再聊任务交掉")
+
+
+## 正常聊完：对话框发 dialogue_finished，奖励发、任务交掉。
+func _dialogue_esc_finish_case(box: DialogueBox, quest_id: String) -> void:
+	_quest_turnin_reach(quest_id)
+	var reward_money := _dialogue_esc_reward_money(quest_id)
+	var money_before: int = MoneySystem.get_money()
+	if not _dialogue_esc_start_turn_in(quest_id):
+		return
+	box._end_dialogue()
+	assert_true(not DialogueManager.is_in_dialogue(), "正常聊完结束对话")
+	assert_true(MoneySystem.get_money() == money_before + reward_money, "正常聊完发交付奖励")
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "正常聊完任务交掉")
+
+
+## force_end_dialogue 是强制结束：不发奖励，任务留着。
+func _dialogue_force_end_case(box: DialogueBox, quest_id: String) -> void:
+	_quest_turnin_reach(quest_id)
+	var money_before: int = MoneySystem.get_money()
+	if not _dialogue_esc_start_turn_in(quest_id):
+		return
+	DialogueManager.force_end_dialogue()
+	assert_true(not DialogueManager.is_in_dialogue(), "force_end_dialogue 结束对话")
+	assert_true(not box.visible, "force_end_dialogue 收起对话框")
+	assert_true(MoneySystem.get_money() == money_before, "force_end_dialogue 不发奖励")
+	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.COMPLETED, "force_end_dialogue 不算交掉任务")
+
+
 func _quest_turnin_reach(quest_id: String) -> void:
 	QuestSystem.reset()
 	QuestSystem.unlock_quest(quest_id)
@@ -5849,7 +5954,7 @@ func _quest_turnin_play(quest_id: String) -> void:
 	assert_true(started, "%s 找镇长开始交付对话" % quest_id)
 	if started:
 		assert_true(DialogueManager._current_dialogue_id == dialogue_id, "%s 播的是交付对话" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 
 
 func _quest_turnin_reward_case(quest_id: String) -> void:
@@ -5879,7 +5984,7 @@ func _quest_turnin_reward_case(quest_id: String) -> void:
 	if replay:
 		var turn_in_id: String = str(DialogueManager._quest_dialogues[quest_id].get("id", ""))
 		assert_true(DialogueManager._current_dialogue_id != turn_in_id, "%s 已提交后再对话不是交付" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(MoneySystem.get_money() == after, "%s 再对话不再发钱" % quest_id)
 	tracker.free()
 
@@ -5908,7 +6013,7 @@ func _quest_turnin_save_case(quest_id: String) -> void:
 	assert_true(MoneySystem.get_money() == money_after, "%s TURNED_IN 读档后再触发不发奖" % quest_id)
 	var replay: bool = DialogueManager.start_dialogue("mayor")
 	if replay:
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(MoneySystem.get_money() == money_after, "%s TURNED_IN 读档后再对话不发奖" % quest_id)
 
 
@@ -5958,12 +6063,12 @@ func _quest_turnin_intro_gate_case(quest_id: String) -> void:
 			DialogueManager._dialogue_box.current_line_index = choice_line
 		DialogueManager._on_choice_selected(0)
 		assert_true(bool(DialogueManager._player_flags.get("met_mayor", false)), "%s 首次见面把 met_mayor 设上" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	var again: bool = DialogueManager.start_dialogue("mayor")
 	assert_true(again, "%s 见过镇长后可以再对话" % quest_id)
 	if again:
 		assert_true(DialogueManager._current_dialogue_id == turn_in_id, "%s 下一次对话才走交付" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 第二次对话完成交付" % quest_id)
 	_quest_turnin_reach(quest_id)
 	DialogueManager.set_flag("met_mayor", true)
@@ -5971,7 +6076,7 @@ func _quest_turnin_intro_gate_case(quest_id: String) -> void:
 	assert_true(direct, "%s 已见过镇长可以直接对话" % quest_id)
 	if direct:
 		assert_true(DialogueManager._current_dialogue_id == turn_in_id, "%s 已见过镇长直接交付" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 
 
 func _quest_text_has_turn_in_prompt(text: String) -> bool:
@@ -5993,7 +6098,7 @@ func _quest_turnin_no_dialogue_case() -> void:
 	var started: bool = DialogueManager.start_dialogue("mayor")
 	if started:
 		assert_true(DialogueManager._current_dialogue_id != "quest_village_hero", "找镇长不播放没有交付对话的任务")
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(MoneySystem.get_money() == money_before, "没有交付对话的任务不发奖")
 	assert_true(QuestSystem.get_quest_state("village_hero") == QuestSystem.QuestState.COMPLETED, "village_hero 仍是 COMPLETED")
 	tracker.free()
@@ -6157,7 +6262,7 @@ func _quest_multi_turnin_both_case() -> void:
 	var started: bool = DialogueManager.start_dialogue("mayor")
 	assert_true(started, "两个 COMPLETED 时找镇长开始对话")
 	if started:
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.TURNED_IN, "village_introduction 变为 TURNED_IN")
 	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.TURNED_IN, "tutorial_farming 变为 TURNED_IN")
 	assert_true(MoneySystem.get_money() == before_money + reward_money, "金钱增加等于两段 rewards.money 之和")
@@ -6180,7 +6285,7 @@ func _quest_multi_turnin_both_case() -> void:
 		var intro_turn_id: String = str(DialogueManager._quest_dialogues["village_introduction"].get("id", ""))
 		var farming_turn_id: String = str(DialogueManager._quest_dialogues["tutorial_farming"].get("id", ""))
 		assert_true(DialogueManager._current_dialogue_id != intro_turn_id and DialogueManager._current_dialogue_id != farming_turn_id, "已提交后再对话不是交付")
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(QuestSystem.get_quest_state("village_introduction") == QuestSystem.QuestState.TURNED_IN, "再对话后 village_introduction 仍是 TURNED_IN")
 	assert_true(QuestSystem.get_quest_state("tutorial_farming") == QuestSystem.QuestState.TURNED_IN, "再对话后 tutorial_farming 仍是 TURNED_IN")
 	assert_true(MoneySystem.get_money() == money_after, "读档后再对话不发钱")
@@ -6245,7 +6350,7 @@ func _quest_multi_turnin_only(done_id: String, other_id: String) -> void:
 	if started:
 		var expected_id: String = str(DialogueManager._quest_dialogues[done_id].get("id", ""))
 		assert_true(DialogueManager._current_dialogue_id == expected_id, "只播 %s 的交付对话" % done_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(QuestSystem.get_quest_state(done_id) == QuestSystem.QuestState.TURNED_IN, "只交掉 %s" % done_id)
 	assert_true(QuestSystem.get_quest_state(other_id) == QuestSystem.QuestState.ACTIVE, "未完成的 %s 不交" % other_id)
 	assert_true(MoneySystem.get_money() == before_money + reward_money, "只加 %s 的钱" % done_id)
@@ -6333,7 +6438,7 @@ func _quest_turnin_batch1_single(quest_id: String, npc_id: String, expected_mone
 	assert_true(started, "%s 用 %s 开始交付对话" % [quest_id, npc_id])
 	if started:
 		assert_true(DialogueManager._current_dialogue_id == "quest_" + quest_id, "%s 播的是交付对话" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 变为 TURNED_IN" % quest_id)
 	assert_true(MoneySystem.get_money() == before + reward_money, "%s 金钱增加 %d" % [quest_id, reward_money])
 	if quest_id == "first_harvest":
@@ -6342,7 +6447,7 @@ func _quest_turnin_batch1_single(quest_id: String, npc_id: String, expected_mone
 	var replay: bool = DialogueManager.start_dialogue(npc_id)
 	if replay:
 		assert_true(DialogueManager._current_dialogue_id != "quest_" + quest_id, "%s 再对话不是交付" % quest_id)
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(MoneySystem.get_money() == after, "%s 再对话不再发钱" % quest_id)
 	assert_true(QuestSystem.get_quest_state(quest_id) == QuestSystem.QuestState.TURNED_IN, "%s 再对话仍是 TURNED_IN" % quest_id)
 
@@ -6354,7 +6459,7 @@ func _quest_turnin_batch1_mayor_case() -> void:
 	assert_true(started, "first_harvest 完成后仍能找镇长说话")
 	if started:
 		assert_true(DialogueManager._current_dialogue_id != "quest_first_harvest", "用 mayor 开对话不会播放 quest_first_harvest")
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(MoneySystem.get_money() == before, "找镇长不给 first_harvest 的钱")
 	assert_true(QuestSystem.get_quest_state("first_harvest") == QuestSystem.QuestState.COMPLETED, "找镇长后 first_harvest 仍是 COMPLETED")
 
@@ -6380,7 +6485,7 @@ func _quest_turnin_batch1_pair(quest_a: String, quest_b: String, npc_id: String,
 					elif effect_quest == quest_b:
 						count_b += 1
 		assert_true(count_a == 1 and count_b == 1, "%s 与 %s 各排一次 complete_quest" % [quest_a, quest_b])
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(QuestSystem.get_quest_state(quest_a) == QuestSystem.QuestState.TURNED_IN, "%s 已交付" % quest_a)
 	assert_true(QuestSystem.get_quest_state(quest_b) == QuestSystem.QuestState.TURNED_IN, "%s 已交付" % quest_b)
 	assert_true(MoneySystem.get_money() == before + expected_sum, "一次对话金钱 +%d" % expected_sum)
@@ -6390,7 +6495,7 @@ func _quest_turnin_batch1_pair(quest_a: String, quest_b: String, npc_id: String,
 	assert_true(MoneySystem.get_money() == after, "再交钱不变")
 	var replay: bool = DialogueManager.start_dialogue(npc_id)
 	if replay:
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 	assert_true(MoneySystem.get_money() == after, "第二次对话不再发钱")
 	assert_true(QuestSystem.get_quest_state(quest_a) == QuestSystem.QuestState.TURNED_IN, "第二次对话后 %s 仍是 TURNED_IN" % quest_a)
 	assert_true(QuestSystem.get_quest_state(quest_b) == QuestSystem.QuestState.TURNED_IN, "第二次对话后 %s 仍是 TURNED_IN" % quest_b)
@@ -6413,7 +6518,7 @@ func _quest_turnin_batch1_blacksmith_interact() -> void:
 		var early_ui := get_tree().root.find_child("ToolUpgradeUI", true, false)
 		assert_true(DialogueManager.is_in_dialogue(), "待交付时铁匠交互进入对话")
 		assert_true(early_ui == null or not early_ui.visible, "待交付时没有可见的工具升级界面")
-		DialogueManager.force_end_dialogue()
+		_dialogue_finish_normally()
 		assert_true(MoneySystem.get_money() == before + 550, "交付后金币正好 +550")
 		assert_true(QuestSystem.get_quest_state("mining_intro") == QuestSystem.QuestState.TURNED_IN, "mining_intro 已交付")
 		assert_true(QuestSystem.get_quest_state("blacksmith_delivery") == QuestSystem.QuestState.TURNED_IN, "blacksmith_delivery 已交付")
