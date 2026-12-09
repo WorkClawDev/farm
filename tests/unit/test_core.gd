@@ -78,6 +78,7 @@ func _ready() -> void:
 	run_house_bed_collision_tests()
 	run_beach_bush_gap_tests()
 	run_beach_spawn_tests()
+	run_beach_jack_spawn_tests()
 	run_quest_turnin_tests()
 	run_quest_multi_turnin_tests()
 	run_quest_turnin_batch1_tests()
@@ -5509,6 +5510,72 @@ func run_beach_spawn_tests() -> void:
 	assert_true(spot_count == 3, "三个钓鱼点都量过距离")
 	beach.free()
 	print("  Beach spawn: All tests completed")
+
+## 老渔夫杰克每个海滩站位的交互框（再往外放一个人身 64px）都不能盖住海滩落点的人物脚框。
+func run_beach_jack_spawn_tests() -> void:
+	print("\n--- Beach Jack Spawn Tests ---")
+	var packed: PackedScene = load("res://src/world/maps/Beach.tscn") as PackedScene
+	var beach: Node2D = packed.instantiate() as Node2D
+	var spawn: Node2D = beach.get_node_or_null("BeachMap/Markers/PlayerSpawn") as Node2D
+	assert_true(spawn != null, "PlayerSpawn 存在")
+	var spawn_pos: Vector2 = Vector2.ZERO
+	if spawn != null:
+		spawn_pos = spawn.position
+		var walker: Node = spawn.get_parent()
+		while walker != null and walker != beach:
+			var walker_2d: Node2D = walker as Node2D
+			if walker_2d != null:
+				spawn_pos += walker_2d.position
+			walker = walker.get_parent()
+	beach.free()
+	var player_packed: PackedScene = load("res://src/entities/player/Player.tscn") as PackedScene
+	var player: Node2D = player_packed.instantiate() as Node2D
+	var player_shape_node: CollisionShape2D = player.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	var player_shape: RectangleShape2D = player_shape_node.shape as RectangleShape2D if player_shape_node != null else null
+	assert_true(player_shape != null, "玩家脚框是矩形")
+	var feet: Rect2 = Rect2()
+	if player_shape != null:
+		feet = Rect2(spawn_pos + player_shape_node.position - player_shape.size * 0.5, player_shape.size)
+	player.free()
+	var npc_packed: PackedScene = load("res://src/entities/npc/NPC.tscn") as PackedScene
+	var npc: Node2D = npc_packed.instantiate() as Node2D
+	var area_shape_node: CollisionShape2D = npc.get_node_or_null("InteractionArea/CollisionShape2D") as CollisionShape2D
+	var area_shape: RectangleShape2D = area_shape_node.shape as RectangleShape2D if area_shape_node != null else null
+	assert_true(area_shape != null, "NPC 交互框是矩形")
+	var area_size: Vector2 = area_shape.size if area_shape != null else Vector2(128, 128)
+	var area_offset: Vector2 = area_shape_node.position if area_shape_node != null else Vector2.ZERO
+	npc.free()
+	var file := FileAccess.open("res://data/npcs.json", FileAccess.READ)
+	assert_true(file != null, "npcs.json 可读")
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	var schedule: Array = []
+	if parsed is Dictionary:
+		for raw_npc in (parsed as Dictionary).get("npcs", []):
+			if raw_npc is Dictionary and str((raw_npc as Dictionary).get("id", "")) == "fisherman_old_jack":
+				schedule = (raw_npc as Dictionary).get("schedule", [])
+	assert_true(not schedule.is_empty(), "杰克有日程")
+	var body_margin: float = 64.0
+	var bush_rects: Array[Rect2] = _beach_draw_bush_rects()
+	for raw_entry in schedule:
+		if not raw_entry is Dictionary:
+			continue
+		var entry: Dictionary = raw_entry
+		var pos_data: Dictionary = entry.get("location_position", {})
+		var jack_pos: Vector2 = Vector2(float(pos_data.get("x", 0.0)), float(pos_data.get("y", 0.0)))
+		var label: String = "%s %.0f-%.0f 点" % [str(entry.get("location_id", "")), float(entry.get("start_time", 0.0)), float(entry.get("end_time", 0.0))]
+		var reach: Rect2 = Rect2(jack_pos + area_offset - area_size * 0.5, area_size).grow(body_margin)
+		assert_true(not reach.intersects(feet), "杰克 %s 的交互框外加一个人身不盖住海滩落点" % label)
+		var jack_body: Rect2 = Rect2(jack_pos - Vector2(12, 12), Vector2(24, 24))
+		var in_bush: bool = false
+		for bush_rect in bush_rects:
+			if jack_body.intersects(bush_rect):
+				in_bush = true
+		assert_true(not in_bush, "杰克 %s 不站进灌木" % label)
+		assert_true(jack_body.end.y < 80.0, "杰克 %s 不站进水里（水面从 y=80 开始）" % label)
+	print("  Beach Jack spawn: All tests completed")
 
 func run_village_beach_arrival_tests() -> void:
 	print("\n--- Village Beach Arrival Tests ---")
