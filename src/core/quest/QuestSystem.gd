@@ -784,6 +784,7 @@ func _on_dialogue_ended(npc_id: String) -> void:
 				set_objective_progress(quest_id, i, 1)
 
 func _on_gift_given(npc_id: String, _item_id: String, _reaction: int) -> void:
+	var target_id := _quest_npc_key(npc_id)
 	# 检查送礼目标
 	for quest_id in _active_quests:
 		var quest: QuestData = get_quest(quest_id)
@@ -792,10 +793,11 @@ func _on_gift_given(npc_id: String, _item_id: String, _reaction: int) -> void:
 
 		for i in quest.objectives.size():
 			var objective: Dictionary = quest.objectives[i]
-			if objective.type == ObjectiveType.GIFT_TO and objective.target == npc_id:
+			if objective.type == ObjectiveType.GIFT_TO and _quest_npc_key(str(objective.target)) == target_id:
 				set_objective_progress(quest_id, i, 1)
 
 func _on_friendship_changed(npc_id: String, hearts: int) -> void:
+	var target_id := _quest_npc_key(npc_id)
 	# 检查好感度目标
 	for quest_id in _active_quests:
 		var quest: QuestData = get_quest(quest_id)
@@ -804,7 +806,7 @@ func _on_friendship_changed(npc_id: String, hearts: int) -> void:
 
 		for i in quest.objectives.size():
 			var objective: Dictionary = quest.objectives[i]
-			if objective.type == ObjectiveType.REACH_HEARTS and objective.get("npc_id", "") == npc_id:
+			if objective.type == ObjectiveType.REACH_HEARTS and _quest_npc_key(str(objective.get("npc_id", ""))) == target_id:
 				set_objective_progress(quest_id, i, hearts)
 
 func _on_crop_harvested(crop_type: String, _quality: int, quantity: int) -> void:

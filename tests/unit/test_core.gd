@@ -83,6 +83,7 @@ func _ready() -> void:
 	run_quest_turnin_batch1_tests()
 	run_dialogue_esc_cancel_tests()
 	run_quest_npc_alias_tests()
+	run_quest_npc_alias_social_tests()
 	run_village_beach_arrival_tests()
 	run_village_house_door_tests()
 	run_village_north_grass_stop_tests()
@@ -5883,6 +5884,47 @@ func run_quest_npc_alias_tests() -> void:
 	assert_true(int((delivery.rewards as Dictionary).get("money", 0)) == 300, "blacksmith_delivery 奖励金额没变")
 	assert_true(Array(delivery.prerequisites) == ["mining_intro"], "blacksmith_delivery 前置条件没变")
 	print("  Quest NPC alias: All tests completed")
+
+
+## 送礼、加好感也走别名表：传 blacksmith_tom 或 blacksmith，登记在任一写法下的目标都要涨。
+func run_quest_npc_alias_social_tests() -> void:
+	print("\n--- Quest NPC Alias Social Tests ---")
+	var quest_snap: Dictionary = QuestSystem.save_state()
+	var quest_id := "test_alias_blacksmith_social"
+	var fixture: Variant = QuestSystem._parse_quest({
+		"id": quest_id,
+		"title": "别名测试",
+		"description": "",
+		"quest_giver": "blacksmith_tom",
+		"objectives": [
+			{"type": "gift_to", "target": "blacksmith", "required": 1},
+			{"type": "gift_to", "target": "blacksmith_tom", "required": 1},
+			{"type": "reach_hearts", "target": "hearts", "required": 3, "npc_id": "blacksmith"},
+			{"type": "reach_hearts", "target": "hearts", "required": 3, "npc_id": "blacksmith_tom"},
+		],
+		"rewards": {},
+	})
+	for npc_id in ["blacksmith_tom", "blacksmith"]:
+		QuestSystem.reset()
+		QuestSystem._quest_database[quest_id] = fixture
+		QuestSystem.unlock_quest(quest_id)
+		assert_true(QuestSystem.accept_quest(quest_id), "接受别名测试任务（%s）" % npc_id)
+		QuestSystem._on_gift_given("farmer_joe", "stone", 0)
+		QuestSystem._on_friendship_changed("farmer_joe", 2)
+		var untouched := true
+		for index in range(4):
+			untouched = untouched and QuestSystem.get_objective_progress(quest_id, index) == 0
+		assert_true(untouched, "给农夫送礼、加好感不动铁匠的目标（%s 轮）" % npc_id)
+		QuestSystem._on_gift_given(npc_id, "stone", 0)
+		assert_true(QuestSystem.get_objective_progress(quest_id, 0) == 1, "给 %s 送礼推进登记为 blacksmith 的送礼目标" % npc_id)
+		assert_true(QuestSystem.get_objective_progress(quest_id, 1) == 1, "给 %s 送礼推进登记为 blacksmith_tom 的送礼目标" % npc_id)
+		QuestSystem._on_friendship_changed(npc_id, 2)
+		assert_true(QuestSystem.get_objective_progress(quest_id, 2) == 2, "和 %s 加好感推进登记为 blacksmith 的好感目标" % npc_id)
+		assert_true(QuestSystem.get_objective_progress(quest_id, 3) == 2, "和 %s 加好感推进登记为 blacksmith_tom 的好感目标" % npc_id)
+	QuestSystem._quest_database.erase(quest_id)
+	QuestSystem.load_state(quest_snap)
+	assert_true(not QuestSystem.has_quest(quest_id), "别名测试任务已清理")
+	print("  Quest NPC alias social: All tests completed")
 
 
 func run_dialogue_esc_cancel_tests() -> void:
