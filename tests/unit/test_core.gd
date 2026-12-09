@@ -572,6 +572,18 @@ func run_npc_prompt_player_head_tests() -> void:
 		var body_rect := Rect2(player.to_global(frame_rect.position * Player.SPRITE_BASE_SCALE), frame_rect.size * Player.SPRITE_BASE_SCALE)
 		assert_true(not bubble_rect.intersects(body_rect), "玩家在 NPC 北边时气泡不和玩家重叠")
 		assert_true(is_equal_approx(bubble_rect.end.y, body_rect.position.y - InteractPrompt.PLAYER_HEAD_GAP), "气泡底边在玩家头顶上方留 %.0fpx" % InteractPrompt.PLAYER_HEAD_GAP)
+		# 横向错开：玩家帧和气泡左右不重叠时不抬高（帧宽按贴图现算，不写死）。
+		var half_w: float = InteractPrompt.player_half_width(player)
+		assert_true(is_equal_approx(half_w, frame_rect.size.x * Player.SPRITE_BASE_SCALE.x * 0.5), "玩家半宽按贴图现算（%.1f）" % half_w)
+		var touch_dx: float = size.x * 0.5 + half_w
+		player.global_position = joe.global_position + Vector2(touch_dx + 20.0, -40)
+		assert_true(prompt._bubble_position_for(player) == old_pos, "玩家在 NPC 北边但横向错开时气泡位置跟原来一样")
+		player.global_position = joe.global_position + Vector2(touch_dx, -40)
+		assert_true(prompt._bubble_position_for(player) == old_pos, "玩家在 NPC 北边、左右刚好贴边不重叠时不抬高")
+		player.global_position = joe.global_position + Vector2(-touch_dx, -40)
+		assert_true(prompt._bubble_position_for(player) == old_pos, "玩家在 NPC 北边、左侧刚好贴边不重叠时不抬高")
+		player.global_position = joe.global_position + Vector2(touch_dx - 1.0, -40)
+		assert_true(prompt._bubble_position_for(player).y < old_pos.y, "左右重叠 1px 时照样抬高")
 	player.free()
 	joe.free()
 	GameManager.player = saved_player
@@ -5798,7 +5810,7 @@ func run_village_north_grass_stop_tests() -> void:
 			var east_bottom: float = east_center.y + east_half.y
 			# 人物被墙挡住时，脚底碰撞框（24x16，上沿在脚底上方 16px）顶着墙的下沿；
 			# 头顶高度用 InteractPrompt.player_head_y() 按运行时贴图现算（128px 帧 × 0.5 ≈ 64px），镜头上限取 apply_camera_limits 设出来的 limit_top。
-			# 现在镜头上方还有约 64px 余量（墙下沿 + 8 - 64），贴图变高时要一起看北墙。
+			# 现在镜头上方还有约 64px 余量（墙下沿 + 16 - 64），贴图变高时要一起看北墙。
 			var camera := Camera2D.new()
 			map.apply_camera_limits(camera)
 			var limit_top: float = float(camera.limit_top)

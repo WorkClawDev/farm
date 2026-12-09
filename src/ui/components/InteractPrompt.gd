@@ -204,8 +204,14 @@ func _bubble_position_for(player: Node2D) -> Vector2:
 	var size := bubble.size if bubble else Vector2.ZERO
 	var bottom := 0.0
 	if priority == PRIORITY_NPC and player != null and is_instance_valid(player) and player != get_parent():
-		var head := to_local(player.to_global(Vector2(0.0, player_head_y(player)))).y
-		bottom = minf(0.0, head - PLAYER_HEAD_GAP)
+		# Lift only when the bubble's column actually overlaps the player's drawn frame;
+		# a player standing diagonally off to the side is not covered (touching edges = no overlap).
+		var half_w := player_half_width(player)
+		var left := to_local(player.to_global(Vector2(-half_w, 0.0))).x
+		var right := to_local(player.to_global(Vector2(half_w, 0.0))).x
+		if minf(left, right) < size.x * 0.5 and maxf(left, right) > -size.x * 0.5:
+			var head := to_local(player.to_global(Vector2(0.0, player_head_y(player)))).y
+			bottom = minf(0.0, head - PLAYER_HEAD_GAP)
 	return Vector2(-size.x * 0.5, bottom - size.y)
 
 
@@ -215,10 +221,22 @@ static func player_head_y(player: Node2D) -> float:
 	var sprite := player.get_node_or_null("Sprite2D") as Sprite2D
 	if sprite == null or sprite.texture == null:
 		return -64.0
-	var scale_y := absf(sprite.scale.y)
+	return sprite.get_rect().position.y * _player_rest_scale(player, sprite).y
+
+
+## Half the width of the player's drawn frame (one sheet cell at rest scale), in the player's space.
+static func player_half_width(player: Node2D) -> float:
+	var sprite := player.get_node_or_null("Sprite2D") as Sprite2D
+	if sprite == null or sprite.texture == null:
+		return 20.0
+	return sprite.get_rect().size.x * _player_rest_scale(player, sprite).x * 0.5
+
+
+static func _player_rest_scale(player: Node2D, sprite: Sprite2D) -> Vector2:
+	var rest := sprite.scale.abs()
 	var script: Script = player.get_script() as Script
 	if script:
 		var base: Variant = script.get_script_constant_map().get("SPRITE_BASE_SCALE")
 		if base is Vector2:
-			scale_y = absf((base as Vector2).y)
-	return sprite.get_rect().position.y * scale_y
+			rest = (base as Vector2).abs()
+	return rest
