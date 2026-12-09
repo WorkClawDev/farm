@@ -623,6 +623,12 @@ func has_flag(key: String) -> bool:
 func is_in_dialogue() -> bool:
 	return _is_in_dialogue
 
+## 是否正在跟这个 NPC 进行交付对话（这次对话带着交任务奖励）
+func is_in_turn_in_dialogue(npc_id: String) -> bool:
+	if not _is_in_dialogue or _turn_in_effects.is_empty():
+		return false
+	return DIALOGUE_ID_ALIASES.get(_current_npc_id, _current_npc_id) == DIALOGUE_ID_ALIASES.get(npc_id, npc_id)
+
 ## 强制结束对话
 func force_end_dialogue() -> void:
 	if _dialogue_box:

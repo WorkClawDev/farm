@@ -824,9 +824,9 @@ func interact() -> void:
 	if event_bus and event_bus.social:
 		event_bus.social.dialogue_started.emit(npc_id)
 	if npc_id == "blacksmith_tom":
-		# 交付对话没开起来（start_dialogue 返回 false 或找不到对话），退回工具升级界面，免得按了没反应。
+		# 汤姆的交付对话没开起来（start_dialogue 返回 false、找不到对话，或正卡在别人的对话里），退回工具升级界面，免得按了没反应。
 		var manager = get_node_or_null("/root/DialogueManager")
-		if manager == null or not manager.is_in_dialogue():
+		if manager == null or not manager.is_in_turn_in_dialogue(npc_id):
 			_open_tool_upgrade_ui()
 
 func _open_tool_upgrade_ui() -> void:

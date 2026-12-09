@@ -429,8 +429,10 @@ func _check_roof_wedge() -> void:
 		await _enter(VILLAGE, "from_forest")
 		var scene := current_scene as Node2D
 		var player := scene.get_node("Player") as CharacterBody2D
+		var npc_layers := {}
 		for npc in scene.find_children("*", "CharacterBody2D", true, false):
 			if npc != player:
+				npc_layers[npc] = npc.collision_layer
 				npc.collision_layer = 0
 		player.global_position = start
 		await _physics(2)
@@ -443,6 +445,9 @@ func _check_roof_wedge() -> void:
 		await _physics(60)
 		_release_moves()
 		var now := player.global_position
+		for npc in npc_layers:
+			if is_instance_valid(npc):
+				npc.collision_layer = npc_layers[npc]
 		var outward: float = (wedged.x - now.x) if start.x < 195.0 else (now.x - wedged.x)
 		_record("村庄北沿窄缝 x≈%d：顶在屋顶斜边 %s 只按 ↓，沿斜边滑到房子上沿 %s" % [int(start.x), wedged.round(), now.round()], wedged.y < 10.0 and now.y >= 14.0 and outward >= 4.0)
 

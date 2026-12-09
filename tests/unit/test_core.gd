@@ -6613,6 +6613,8 @@ func run_quest_turnin_batch1_tests() -> void:
 	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
 	_quest_turnin_batch1_blacksmith_fallback()
 	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
+	_quest_turnin_batch1_blacksmith_other_dialogue()
+	_quest_turnin_restore(quest_snap, money_snap, inv_snap, pause_count_snap, paused_snap, dialogue_snap)
 	print("  Quest turn-in batch 1: All tests completed")
 
 
@@ -6807,6 +6809,48 @@ func _quest_turnin_batch1_blacksmith_fallback() -> void:
 	assert_true(QuestSystem.get_quest_state("blacksmith_delivery") == QuestSystem.QuestState.COMPLETED, "开失败任务仍待交")
 	if saved_dialogue != null:
 		DialogueManager._dialogue_data[source_id] = saved_dialogue
+	if smith_ui and smith_ui.has_method("close"):
+		smith_ui.close()
+	if smith_ui and is_instance_valid(smith_ui):
+		smith_ui.free()
+	if tom.is_interacting:
+		tom.end_interaction()
+	tom.free()
+	TimeManager.current_time = saved_time
+
+
+## 回退只看「是否在汤姆的交付对话里」：卡在别人的对话里时，按汤姆也要退回工具升级界面。
+func _quest_turnin_batch1_blacksmith_other_dialogue() -> void:
+	var saved_time: float = TimeManager.current_time
+	_quest_turnin_batch1_reach_many(["mining_intro", "blacksmith_delivery"])
+	var before: int = MoneySystem.get_money()
+	TimeManager.current_time = 10.0
+	assert_true(not DialogueManager.is_in_turn_in_dialogue("blacksmith_tom"), "没在对话时不算在汤姆的交付对话里")
+	assert_true(DialogueManager.start_dialogue("blacksmith_tom"), "汤姆有待交任务时交付对话能开")
+	assert_true(DialogueManager.is_in_turn_in_dialogue("blacksmith_tom"), "汤姆的交付对话算在汤姆的交付对话里")
+	assert_true(not DialogueManager.is_in_turn_in_dialogue("farmer_joe"), "汤姆的交付对话不算乔的交付对话")
+	DialogueManager.force_end_dialogue()
+	assert_true(DialogueManager.start_dialogue("farmer_joe"), "乔的普通对话能开")
+	assert_true(DialogueManager.is_in_dialogue(), "乔的对话进行中")
+	assert_true(not DialogueManager.is_in_turn_in_dialogue("blacksmith_tom"), "乔的对话不算汤姆的交付对话")
+	assert_true(not DialogueManager.is_in_turn_in_dialogue("farmer_joe"), "乔的普通对话不算交付对话")
+	var packed := load("res://src/entities/npc/NPC.tscn") as PackedScene
+	assert_true(packed != null, "NPC 场景可以加载")
+	if packed == null:
+		DialogueManager.force_end_dialogue()
+		TimeManager.current_time = saved_time
+		return
+	var tom := packed.instantiate() as NPC
+	tom.npc_id = "blacksmith_tom"
+	add_child(tom)
+	assert_true(tom.can_interact(), "上午的铁匠汤姆可以交互")
+	tom.interact()
+	var smith_ui := get_tree().root.find_child("ToolUpgradeUI", true, false)
+	assert_true(smith_ui != null and smith_ui.visible, "卡在乔的对话里按汤姆，退回工具升级界面")
+	assert_true(not DialogueManager.is_in_turn_in_dialogue("blacksmith_tom"), "汤姆的交付对话没有开起来")
+	DialogueManager.force_end_dialogue()
+	assert_true(MoneySystem.get_money() == before, "没交付不发奖励")
+	assert_true(QuestSystem.get_quest_state("blacksmith_delivery") == QuestSystem.QuestState.COMPLETED, "任务仍待交")
 	if smith_ui and smith_ui.has_method("close"):
 		smith_ui.close()
 	if smith_ui and is_instance_valid(smith_ui):
