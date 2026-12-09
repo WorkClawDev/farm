@@ -5758,14 +5758,10 @@ class DoorPriorityBuildingStub extends Node:
 		interact_calls += 1
 
 func _player_sprite_head_height() -> float:
-	# 贴图头顶到脚底（Player 原点）的距离：按 Sprite2D 的帧高、offset、position、scale 算。
+	# 贴图头顶到脚底（Player 原点）的距离：跟 NPC 交互提示框共用 InteractPrompt.player_head_y()，
+	# 按运行时的 SPRITE_BASE_SCALE（0.5）算，不读 Player.tscn 里写的 scale=1。
 	var probe: Player = (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
-	var sprite: Sprite2D = probe.get_node_or_null("Sprite2D") as Sprite2D
-	var height := 0.0
-	if sprite != null and sprite.texture != null:
-		var frame_h: float = float(sprite.texture.get_height()) / float(maxi(sprite.vframes, 1))
-		var top_local: float = sprite.offset.y - (frame_h * 0.5 if sprite.centered else 0.0)
-		height = -(sprite.position.y + top_local * sprite.scale.y)
+	var height: float = -InteractPrompt.player_head_y(probe)
 	probe.free()
 	return height
 
@@ -5801,8 +5797,8 @@ func run_village_north_grass_stop_tests() -> void:
 			var west_bottom: float = west_center.y + west_half.y
 			var east_bottom: float = east_center.y + east_half.y
 			# 人物被墙挡住时，脚底碰撞框（24x16，上沿在脚底上方 16px）顶着墙的下沿；
-			# 头顶高度按 Player.tscn 的 Sprite2D 贴图现算（约 128px），镜头上限取 apply_camera_limits 设出来的 limit_top。
-			# 现在余量正好是 0（-8 + 16 - 128 = -120），贴图再高就会挂，改贴图时要一起看北墙。
+			# 头顶高度用 InteractPrompt.player_head_y() 按运行时贴图现算（128px 帧 × 0.5 ≈ 64px），镜头上限取 apply_camera_limits 设出来的 limit_top。
+			# 现在镜头上方还有约 64px 余量（墙下沿 + 8 - 64），贴图变高时要一起看北墙。
 			var camera := Camera2D.new()
 			map.apply_camera_limits(camera)
 			var limit_top: float = float(camera.limit_top)
@@ -5819,7 +5815,7 @@ func run_village_north_grass_stop_tests() -> void:
 			if player_shape != null:
 				var feet_to_box_top: float = -(player_shape_offset.y - player_shape.size.y * 0.5)
 				var player_height: float = _player_sprite_head_height()
-				assert_true(player_height >= 120.0, "人物身高按贴图算出约 128px（实际 %.1f）" % player_height)
+				assert_true(player_height >= 48.0 and player_height <= 96.0, "人物身高按运行时贴图算出约 64px（实际 %.1f）" % player_height)
 				var west_head_y: float = west_bottom + feet_to_box_top - player_height
 				var east_head_y: float = east_bottom + feet_to_box_top - player_height
 				assert_true(west_head_y >= limit_top, "被 NorthGrassStopWest 挡住时人物头顶（y=%.1f）不高于镜头上限 limit_top（%.1f）" % [west_head_y, limit_top])
