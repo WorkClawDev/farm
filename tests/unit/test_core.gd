@@ -2586,6 +2586,17 @@ func _unit_clear_toasts() -> void:
 		child.free()
 
 
+func _unit_toast_count() -> int:
+	var toast_root := UIManager.get_node_or_null("UIOverlay/ToastRoot")
+	if toast_root == null:
+		return 0
+	var n := 0
+	for child in toast_root.get_children():
+		if not child.is_queued_for_deletion():
+			n += 1
+	return n
+
+
 func _unit_toast_has(fragment: String) -> bool:
 	var toast_root := UIManager.get_node_or_null("UIOverlay/ToastRoot")
 	if toast_root == null:
@@ -5074,7 +5085,9 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 			and int(FarmState.get_cell(plot).get("state", -1)) == state_before,
 		"镐子在田格挥空只扣一次 energy_cost"
 	)
-	assert_true(_unit_toast_has("没打中"), "镐子在田格挥空会弹「没打中」")
+	assert_true(_unit_toast_has("这里没有石头"), "镐子在田格挥空弹「这里没有石头」")
+	assert_true(not _unit_toast_has("没打中"), "镐子在田格挥空不再叠一条「没打中」")
+	assert_true(_unit_toast_count() == 1, "镐子在田格挥空只弹一条提示")
 
 	StaminaManager.set_stamina(40.0)
 	var calls_after_plot: int = host.calls
@@ -5118,7 +5131,25 @@ func run_pickaxe_whiff_stamina_tests() -> void:
 		"message 为空的田格挥空照扣体力"
 	)
 	assert_true(not _unit_toast_has("没打中"), "message 为空的田格挥空不弹没打中")
+	assert_true(_unit_toast_count() == 0, "清石守卫窗口内田格挥空：照扣体力、不出任何提示（设计如此）")
 	host2.free()
+
+	# 矿洞没有农场节点：挥空仍弹「没打中」并扣一次体力。
+	var mine_host := Node2D.new()
+	add_child(mine_host)
+	var player3 := (load("res://src/entities/player/Player.tscn") as PackedScene).instantiate() as Player
+	mine_host.add_child(player3)
+	player3.tool_manager.equip_tool(ToolManager.ToolType.PICKAXE)
+	StaminaManager.set_stamina(40.0)
+	_unit_clear_toasts()
+	player3.global_position = Vector2(-5000, -5000)
+	player3.current_direction = player3.Direction.DOWN
+	player3.velocity = Vector2.ZERO
+	var before_mine: float = StaminaManager.current_stamina
+	player3._use_tool_on_target()
+	assert_true(is_equal_approx(StaminaManager.current_stamina, before_mine - float(cost)), "矿洞挥空照扣一次 energy_cost")
+	assert_true(_unit_toast_has("没打中") and not _unit_toast_has("这里没有石头"), "矿洞挥空照弹「没打中」")
+	mine_host.free()
 
 	_unit_clear_toasts()
 	GameManager.player = saved_player if is_instance_valid(saved_player) else null

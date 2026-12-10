@@ -357,8 +357,9 @@ func _use_tool_on_target() -> void:
 				UIManager.show_toast("体力不足", {}, "info")
 				return
 			var action: Dictionary = farm.perform_farm_action(facing_coord, tool_manager.get_current_tool_type())
+			# 田格挥空只留 Farm 给的「这里没有石头」（守卫窗口内 message 为空，也不补「没打中」）。
 			if pickaxe_whiff and not bool(action.get("success", false)) and str(action.get("message", "")) != "体力不足":
-				_spend_pickaxe_whiff(str(action.get("message", "")) != "")
+				_spend_pickaxe_whiff(false)
 			return
 		# BUG-9: 面向田地网格外（草地/土路，脚下不是杂物）时锄头要有提示。不翻地、不扣体力。其它工具仍走下面的探测。
 		if tool_manager.get_current_tool_type() == ToolManager.ToolType.HOE:
