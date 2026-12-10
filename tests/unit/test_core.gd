@@ -5504,6 +5504,16 @@ func run_beach_bush_gap_tests() -> void:
 	assert_true(row != null and row.get_node_or_null("BushE120") == null, "BushE120 已经不存在")
 	assert_true(row != null and row.get_node_or_null("BushE216") != null, "BushE216 仍在缺口东侧")
 	assert_true(beach.get_node_or_null("ExitToVillage") != null, "ExitToVillage 存在")
+	# BUGS.md:1615：缺口里也不能画灌木精灵（只看背景灌木，碰撞体上面已查）。
+	var gap_left: float = -140.0  # BushW168 碰撞右缘
+	var gap_right: float = 188.0  # BushE216 碰撞左缘
+	var drawn_in_gap: bool = false
+	for drawn in _beach_draw_bush_rects():
+		# 两侧灌木精灵 64 宽、碰撞 56 宽，边缘各宽出 4px 是同一丛，按中心判断。
+		var drawn_cx: float = drawn.get_center().x
+		if drawn_cx > gap_left and drawn_cx < gap_right:
+			drawn_in_gap = true
+	assert_true(not drawn_in_gap, "出口缺口 x∈(-140, 188) 内没有灌木精灵")
 	beach.free()
 	print("  Beach bush gap: All tests completed")
 
